@@ -2,7 +2,7 @@
 | kit32x : programme 68000 de la cartouche (GNU as, m68k).
 |
 | Rôle du 68000 : démarrer la 32X, donner le VDP 32X aux SH2, puis lire
-| la manette à chaque image et l'écrire dans COMM0 (HW_COMM_PAD de
+| la manette à chaque image et l'écrire dans COMM4 (HW_COMM_PAD de
 | hw32x.h). Le VDP Mega Drive reste libre (fond noir).
 |
 | Carte de la ROM :
@@ -168,7 +168,7 @@ main_loop:
         .else
         bsr.s   read_pad
         .endif
-        move.w  %d0, COMM0              | COMM_PAD
+        move.w  %d0, (0xA15128)       | COMM4
         bra.s   main_loop
 
 | Lit la manette 1 (3 boutons)

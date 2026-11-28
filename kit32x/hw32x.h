@@ -31,10 +31,7 @@
 #define HW_ADAPTER (*(volatile uint16_t *)0x20004000) /* FM : bit 15 */
 #define HW_VINT_CLEAR (*(volatile uint16_t *)0x20004016)
 
-/* COMM0-7 : huit mots partagés par le 68000 et les deux SH2. Le kit en
-   réserve un : COMM[HW_COMM_PAD], écrit par le 68000 à chaque image. */
-#define HW_COMM ((volatile uint16_t *)0x20004020)
-#define HW_COMM_PAD 0
+#define COMM_PORT ((volatile uint16_t *)0x20004020)
 
 /* ---- VDP 32X -------------------------------------------------------- */
 
@@ -94,16 +91,14 @@ static inline volatile uint16_t *hw_fb16_overwrite(int x, int y) {
 #define HW_PAD_A 0x40
 #define HW_PAD_START 0x80
 
-static inline unsigned hw_pad(void) { return HW_COMM[HW_COMM_PAD]; }
+#define CACHE_THROUGH(p) ((__typeof__(p))((uintptr_t)(p) | 0x20000000u))
 
-/* ---- Mémoire partagée entre les SH2 ----------------------------------
-   Chaque SH2 a son cache : ce qu'écrit l'un peut rester invisible de
-   l'autre. Pour une donnée partagée, passer par son adresse sans cache :
-   HW_UNCACHED(&x). HW_BARRIER() empêche gcc de déplacer les accès
-   mémoire de part et d'autre (entre les données et le signal COMM). */
-
-#define HW_UNCACHED(p) ((__typeof__(p))((uintptr_t)(p) | 0x20000000u))
-#define HW_BARRIER() __asm__ volatile("" ::: "memory")
+/*
+ * BARRIER() est une barrière du compilateur : elle interdit à `gcc` de
+ * réordonner les accès mémoire de part et d'autre.
+ * @see https://docs.kernel.org/core-api/wrappers/memory-barriers.html
+ */
+#define BARRIER() __asm__ volatile("" ::: "memory")
 
 /* ---- Fonctions (hw32x.c) ---------------------------------------------- */
 

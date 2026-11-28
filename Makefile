@@ -117,7 +117,7 @@ $(ROM): $(BUILD)/sh2.bin $(KIT)/md68k.s $(BUILD)/title.inc $(ICD)
 	$(M68K)objcopy -O binary -j .text $(BUILD)/md68k.elf $(BUILD)/md68k.bin && \
 	dd if=/dev/zero bs=1024 count=$$(( $(ROM_SIZE) / 1024 )) 2>/dev/null | \
 	  cat $(BUILD)/md68k.bin $(BUILD)/sh2.bin - | head -c $(ROM_SIZE) > $@
-	@echo "$@ : image SH2 de $$(wc -c < $(BUILD)/sh2.bin | tr -d ' ') octets en 10000h"
+	@shasum -a 256 "$@"
 
 # ---- Divers -----------------------------------------------------------------
 test: $(ROM)

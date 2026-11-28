@@ -50,7 +50,7 @@ assets/            images BMP 8 bits + assets.txt, convertis par make
 kit32x/            identique d'un projet à l'autre
   sh2_start.S      démarrage des SH2 (vecteurs, poignée de main, BSS)
   sh2.ld           carte mémoire SH2 (tout en SDRAM, 224 Ko)
-  md68k.s          côté 68000 : démarrage 32X, manette → COMM0
+  md68k.s          côté 68000 : démarrage 32X, manette → COMM4
   hw32x.h/.c       registres, frame buffer, palette, échange, COMM
   assets_types.h   types produits par img2c (Tileset, Tilemap, Sprite)
   img2c.c          conversion des images (outil hôte, compilé par make)
@@ -95,7 +95,7 @@ relie les appels. Règles :
 - **Démarrage** : la BootROM copie l'image SH2 (ROM 10000h) en SDRAM
   (0600 0000h) ; Master et Slave partent de `_start` puis appellent
   `master_main()` / `slave_main()`. Pas d'interruptions.
-- **COMM0** : la manette (octet SACBRLDU, 1 = appuyé, `HW_PAD_*`), écrite
+- **COMM4** : la manette (octet SACBRLDU, 1 = appuyé, `HW_PAD_*`), écrite
   par le 68000 à chaque image ; `hw_pad()` la lit. COMM1 à COMM7 sont
   libres pour le jeu.
 - **Vidéo** : `hw_video_init(palette)` (tables de lignes 320 x 224,

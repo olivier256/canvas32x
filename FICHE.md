@@ -38,7 +38,7 @@ projet/
   assets/          BMP 8 bits indexés + assets.txt (plane|sprite nom fichier)
   kit32x/          identique d'un projet à l'autre
     sh2_start.S, sh2.ld   démarrage et carte mémoire SH2 (224 Ko en SDRAM)
-    md68k.s               68000 : démarrage 32X, manette → COMM0
+    md68k.s               68000 : démarrage 32X, manette → COMM4
     hw32x.h, hw32x.c      registres, frame buffer, palette, hw_flip(),
                           HW_UNCACHED(), memcpy/memset
     assets_types.h        Tileset, Tilemap, Sprite (tiles 16 x 16)
