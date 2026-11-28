@@ -44,7 +44,22 @@ typedef struct {
  */
 static Scene sharedScene;
 
-uint8_t screenHeight = 224;
+/*
+ * 224 or 240 lines
+ * On place `screenHeight` dans la section `.data` (Data Segment) parce que
+ * le `start_master` de "sh2_start.S" efface la section `.bss`.
+ * @see https://en.wikipedia.org/wiki/Data_segment
+ */
+uint8_t screenHeight __attribute__((section(".data.screenHeight"))) = 224;
+
+/*
+ * Appelé par "sh2_start.S" dans le `start_master`
+ */
+void init_screen_height(void) {
+	volatile uint16_t *const bmr = (volatile uint16_t *)0x20004100;
+	const uint16_t mode = *bmr;	// Une seule lecture
+	screenHeight = ((mode & 0x8000) != 0 && (mode & 0x0040) != 0) ? 240 : 224;
+}
 
 /*
  * Gestion du scroll à partir des boutons A (stop) et B (reverse)
@@ -95,6 +110,11 @@ static void draw(const Scene *s, int cpu) {
 	sprite_draw(&lines, &asset_vaisseau, s->shipX, s->shipY);
 }
 
+
+
+/*
+ * Appelé par sh2_start.S
+ */
 void master_main(void) {
 	hw_video_init(asset_palette);
 
@@ -122,6 +142,11 @@ void master_main(void) {
 	}
 }
 
+
+
+/*
+ * Appelé par sh2_start.S
+ */
 void slave_main(void) {
 	uint16_t last = 0;
 
