@@ -23,7 +23,6 @@
      hw_flip() s'en occupe.
    ========================================================================= */
 
-#include <stddef.h>
 #include <stdint.h>
 
 /* ---- Registres système ---------------------------------------------- */
@@ -111,11 +110,5 @@ void hw_video_init(const uint16_t *palette);
 /* Échange les frame buffers et attend que ce soit fait (au VBlank) :
    au plus un échange par image, 60 images/s au mieux. Master seul. */
 void hw_flip(void);
-
-/* gcc peut les appeler de lui-même (copie de structure) : pas de
-   bibliothèque C, le kit les fournit. Jamais sur le frame buffer ni la
-   palette (accès octet par octet). */
-void *memcpy(void *dst, const void *src, size_t n);
-void *memset(void *dst, int c, size_t n);
 
 #endif

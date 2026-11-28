@@ -39,18 +39,3 @@ void hw_flip(void) {
   while ((HW_FBCR & HW_FBCR_FS) != wanted)
     ;
 }
-
-void *memcpy(void *dst, const void *src, size_t n) {
-  uint8_t *d = dst;
-  const uint8_t *s = src;
-  while (n--)
-    *d++ = *s++;
-  return dst;
-}
-
-void *memset(void *dst, int c, size_t n) {
-  uint8_t *d = dst;
-  while (n--)
-    *d++ = (uint8_t)c;
-  return dst;
-}

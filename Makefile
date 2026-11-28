@@ -52,6 +52,7 @@ endif
 
 # sh2_start.o en premier : les vecteurs en 0600 0000h
 OBJS := $(BUILD)/kit/sh2_start.o $(BUILD)/kit/hw32x.o \
+        $(BUILD)/kit/libc_fallback.o \
         $(patsubst src/%.c,$(BUILD)/src/%.o,$(wildcard src/*.c)) \
         $(patsubst src/%.S,$(BUILD)/src/%.o,$(wildcard src/*.S)) \
         $(ASSETS_C:.c=.o)
