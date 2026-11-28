@@ -77,8 +77,8 @@ static void updateSceneFromPad(Scene *s, unsigned pad) {
 		s->shipX = SCREEN_WIDTH - asset_vaisseau.width;
 	if (s->shipY < 0)
 		s->shipY = 0;
-	if (s->shipY > HW_SCREEN_HEIGHT - asset_vaisseau.height)
-		s->shipY = HW_SCREEN_HEIGHT - asset_vaisseau.height;
+	if (s->shipY > screenHeight - asset_vaisseau.height)
+		s->shipY = screenHeight - asset_vaisseau.height;
 
 	s->scrollX += scrollStep(pad);
 }
@@ -87,7 +87,7 @@ static void draw(const Scene *s, int cpu) {
 	const Lines lines = {.firstLine = cpu, .lineStep = 2};
 
 	/* Le plan fait 256 lignes ; on en montre les 224 du bas */
-	for (int y = lines.firstLine; y < HW_SCREEN_HEIGHT; y += lines.lineStep)
+	for (int y = lines.firstLine; y < screenHeight; y += lines.lineStep)
 		plane_draw_line(y, &asset_fond, &asset_tiles, s->scrollX, y + 32);
 
 	sprite_draw(&lines, &asset_vaisseau, s->shipX, s->shipY);

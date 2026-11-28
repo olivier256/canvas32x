@@ -37,8 +37,8 @@ void sprite_draw(const Lines *lines, const Sprite *sprite, int x, int y) {
 
   int rowMin = y < 0 ? -y : 0;
   int rowMax = sprite->height;
-  if (y + rowMax > HW_SCREEN_HEIGHT)
-    rowMax = HW_SCREEN_HEIGHT - y;
+  if (y + rowMax > screenHeight)
+    rowMax = screenHeight - y;
 
   if (colMin >= colMax || rowMin >= rowMax)
     return;

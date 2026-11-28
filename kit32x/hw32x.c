@@ -7,7 +7,7 @@
 /* Remplit la table de lignes du frame buffer de dessin */
 static void initLineTable(void) {
   volatile uint16_t *table = (volatile uint16_t *)HW_FB;
-  for (int y = 0; y < HW_SCREEN_HEIGHT; y++)
+  for (int y = 0; y < screenHeight; y++)
     table[y] = (uint16_t)(hw_fb_offset(0, y) / 2);
 }
 
