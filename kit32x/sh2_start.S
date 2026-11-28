@@ -47,6 +47,7 @@
 master_vectors:                         /* 0600 0000h */
 	VECTORS 0x06040000
 slave_vectors:                          /* 0600 0120h */
+	// TODO: INITIAL_SP	equ	$0603F800
 	VECTORS 0x0603C000
 
 /* ---- Point d'entrée commun (0600 0240h) -------------------------------- */
@@ -85,6 +86,7 @@ SYMBOL(_start):
 	mov.b   r0, @r1
 
 	/* Quel CPU ? Le VBR du Slave vaut 0600 0120h (bit 5 à 1) */
+	// TODO: commentaire: le BIOS lit la valeur CART 3E4h+8*4 et sette le VBR
 	stc     vbr, r0
 	mov.l	@(4,r0),r15
 	tst     #0x20, r0
