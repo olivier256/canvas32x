@@ -55,7 +55,8 @@
 /* ---- Frame buffer --------------------------------------------------- */
 
 #define SCREEN_WIDTH 320
-#define screenHeight 224 /* NTSC (240 lignes : PAL seulement) */
+
+extern uint8_t screenHeight;
 
 /* Le frame buffer de dessin commence par la table de lignes : un mot par
    ligne, l'adresse (en mots) de ses pixels. hw_video_init() la remplit

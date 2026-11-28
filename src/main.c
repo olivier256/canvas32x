@@ -44,6 +44,8 @@ typedef struct {
  */
 static Scene sharedScene;
 
+uint8_t screenHeight = 224;
+
 /*
  * Gestion du scroll à partir des boutons A (stop) et B (reverse)
  * @return 0 avec le bouton A, -1 avec le bouton B, 1 sinon
