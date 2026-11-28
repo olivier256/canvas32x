@@ -32,8 +32,8 @@ void sprite_draw(const Lines *lines, const Sprite *sprite, int x, int y) {
   /* Partie visible, en coordonnées du sprite */
   const int colMin = x < 0 ? -x : 0;
   int colMax = sprite->width;
-  if (x + colMax > HW_SCREEN_WIDTH)
-    colMax = HW_SCREEN_WIDTH - x;
+  if (x + colMax > SCREEN_WIDTH)
+    colMax = SCREEN_WIDTH - x;
 
   int rowMin = y < 0 ? -y : 0;
   int rowMax = sprite->height;

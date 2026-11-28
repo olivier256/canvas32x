@@ -43,7 +43,7 @@ funnel(uint32_t prev, uint32_t cur, int p) {
 static inline __attribute__((always_inline)) void
 drawLine(volatile uint32_t *dst, const uint16_t *row, const uint8_t *tileLine,
          int col, int longMask, int p) {
-  int remaining = HW_SCREEN_WIDTH / 4; /* mots longs à écrire */
+  int remaining = SCREEN_WIDTH / 4; /* mots longs à écrire */
   uint32_t prev = 0;
 
   /* Avec p != 0, le premier mot écrit a besoin d'un mot lu d'avance */

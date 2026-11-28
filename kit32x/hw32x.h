@@ -54,7 +54,7 @@
 
 /* ---- Frame buffer --------------------------------------------------- */
 
-#define HW_SCREEN_WIDTH 320
+#define SCREEN_WIDTH 320
 #define HW_SCREEN_HEIGHT 224 /* NTSC (240 lignes : PAL seulement) */
 
 /* Le frame buffer de dessin commence par la table de lignes : un mot par
@@ -68,7 +68,7 @@
 
 /* Position du pixel (x, y) en octets depuis le début du frame buffer */
 static inline uint32_t hw_fb_offset(int x, int y) {
-  return (uint32_t)(HW_FB_LINES + y * HW_SCREEN_WIDTH + x);
+  return (uint32_t)(HW_FB_LINES + y * SCREEN_WIDTH + x);
 }
 
 /* Pointeurs sur le pixel (x, y), pour des écritures 16 bits (x pair) */

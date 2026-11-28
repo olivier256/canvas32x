@@ -73,8 +73,8 @@ static void updateSceneFromPad(Scene *s, unsigned pad) {
 	/* le vaisseau reste dans l'écran */
 	if (s->shipX < 0)
 		s->shipX = 0;
-	if (s->shipX > HW_SCREEN_WIDTH - asset_vaisseau.width)
-		s->shipX = HW_SCREEN_WIDTH - asset_vaisseau.width;
+	if (s->shipX > SCREEN_WIDTH - asset_vaisseau.width)
+		s->shipX = SCREEN_WIDTH - asset_vaisseau.width;
 	if (s->shipY < 0)
 		s->shipY = 0;
 	if (s->shipY > HW_SCREEN_HEIGHT - asset_vaisseau.height)
