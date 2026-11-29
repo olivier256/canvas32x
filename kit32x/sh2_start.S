@@ -85,10 +85,12 @@ SYMBOL(_start):
 	mov     #0x01, r0               /* Set CE : Cache Enabled */
 	mov.b   r0, @r1
 
-	/* Quel CPU ? Le VBR du Slave vaut 0600 0120h (bit 5 à 1) */
-	// TODO: commentaire: le BIOS lit la valeur CART 3E4h+8*4 et sette le VBR
 	stc     vbr, r0
-	mov.l	@(4,r0),r15
+	mov.l	@(4,r0),r15		// Set VBR
+	/*
+	 * Le BIOS lit la valeur CART 3E4h+8*4 et sette le VBR
+	 * 0600 0000h pour le Master, 0600 0120h pour le Slave
+	 */
 	tst     #0x20, r0
 	bf      start_slave
 
