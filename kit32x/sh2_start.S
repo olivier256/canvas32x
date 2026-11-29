@@ -1,7 +1,7 @@
 /* =========================================================================
    kit32x : démarrage des deux SH2 (début de l'image copiée en SDRAM).
 
-   La BootROM 32X copie l'image de la cartouche (ROM 10000h) en SDRAM
+   Le démarrage 32X copie l'image de la cartouche (ROM 10000h) en SDRAM
    (0600 0000h), règle le VBR de chaque CPU d'après l'en-tête MARS
    (Master : 0600 0000h, Slave : 0600 0120h), puis fait
    sauter les deux CPU en 0600 0240h : ici.
@@ -10,17 +10,18 @@
 	 0120h  table de vecteurs du Slave  (72 vecteurs)
 	 0240h  _start, commun aux deux CPU
 
-   Poignée de main avec le 68000 et la BootROM (registres COMM) :
-	 BootROM : COMM0-1 = 'M_OK', COMM2-3 = 'S_OK'
-	 68000   : attend 'M_OK', met FM à 1 (les SH2 ont le VDP 32X)
-	 Master  : attend FM, attend 'S_OK', efface la BSS, efface COMM0-1
-	 Slave   : attend que COMM0-1 ne vaille plus 'M_OK', efface COMM2-3
-	 68000   : attend que COMM0-1 ne vaille plus 'M_OK', puis écrit la
-	   manette dans COMM0 à chaque image
-   Même ordre que le programme 68000 (md68k.s).
+   Poignée de main avec le BIOS SH2 et le 68000 (registres COMM) :
+	 BIOS Master : écrit 'M_OK' avant de sauter ici
+	 BIOS Slave  : attend 'M_OK', écrit 'S_OK', puis saute ici
+	 68000       : attend 'M_OK', met FM à 1, attend que COMM0 change
+	 Master      : efface la BSS, puis start_master() attend FM et 'S_OK'
+	               et efface COMM0 pour libérer le Slave et le 68000
+	 Slave       : start_slave() attend que COMM0 ne vaille plus 'M_OK',
+	               puis efface COMM2-3
+   Le 68000 écrit ensuite la manette dans COMM4 à chaque image.
 
    Aucune interruption n'est utilisée : SR.I = 15 (tout masqué).
-   Le C fournit master_main() et slave_main(), qui ne reviennent pas.
+   Le C fournit start_master()/start_slave(), puis master_main()/slave_main().
    ========================================================================= */
 
 #define CONCAT2(a, b) a##b
@@ -92,25 +93,12 @@ SYMBOL(_start):
 	 * 0600 0000h pour le Master, 0600 0120h pour le Slave
 	 */
 	tst     #0x20, r0
-	bf      start_slave
+	bf      .Lslave
 
 /* ---- Master ------------------------------------------------------------ */
 
-start_master:
-
-	mov.l   IMR, r1            /* 2000 4000h */
-.waitForFMSet:
-1:      mov.b   @r1, r0
-	tst     #0x80, r0
-	bt      .waitForFMSet
-
-	mov.l   s_ok, r2
-.waitForS_OK:
-1:      mov.l   @(0x24, r1), r0
-	cmp/eq  r2, r0
-	bf      .waitForS_OK
-
-	/* Effacer la BSS (variables C non initialisées) */
+.Lmaster:
+	/* La BSS partagée est effacée une seule fois, par le Master. */
 	mov.l   bss_start, r2
 	mov.l   bss_end, r3
 	mov     #0, r0
@@ -121,48 +109,23 @@ start_master:
 2:      cmp/hs  r3, r2
 	bf      1b
 
-	/*
-	 * Déterminer la hauteur avant de libérer le Slave.
-	 * Attention : R0..R7 sont caller saved. Ici, seul R1 nous servira
-	 * encore. On pourrait le sauvegarder sur la pile, mais c'est aussi
-	 * bien de simplement le recharger plus loin.
-	 */
-	mov.l   init_screen_height_addr, r0
+	mov.l   start_master_addr, r0
 	jsr     @r0
 	nop
-
-	/* Clear CommPort 0-1 */
-	mov     #0, r0
-	mov.l   IMR, r1			// On recharge R1
-	mov.l   r0, @(0x20, r1)
-
-	mov.l   master_main, r0
-	jsr     @r0
-	nop
-	bra     exception_halt          /* master_main ne revient jamais */
+	bra     exception_halt          /* start_master ne revient pas */
 	nop
 
 	.align	4
-init_screen_height_addr:
-	.long   SYMBOL(init_screen_height)	// dans main.c
+start_master_addr:
+	.long   SYMBOL(start_master)
 
 /* ---- Slave ------------------------------------------------------------- */
 
-start_slave:
-
-	mov.l   IMR, r1
-	mov.l   m_ok, r2
-.waitForMStarted:
-1:      mov.l   @(0x20, r1), r0
-	cmp/eq  r2, r0
-	bt      .waitForMStarted
-
-	/* Clear Comm Port 2-3 */
-	mov     #0, r0
-	mov.l   r0, @(0x24, r1)
-
-	mov.l   slave_main, r0
+.Lslave:
+	mov.l   start_slave_addr, r0
 	jsr     @r0
+	nop
+	bra     exception_halt          /* start_slave ne revient pas */
 	nop
 
 exception_halt:
@@ -187,10 +150,7 @@ FM - - - - ADEN CART HEN   - - - - V H CMD PWM
 	0: MEGA DRIVE (initial value)
 	1: SH2
 */
-IMR:            .long   0x20004000
-m_ok:	        .ascii  "M_OK"
-s_ok:           .ascii  "S_OK"
 bss_start:      .long   __bss_start   /* symboles du script ld */
 bss_end:        .long   __bss_end
-master_main:    .long   SYMBOL(master_main)
-slave_main:     .long   SYMBOL(slave_main)
+start_slave_addr:
+	.long   SYMBOL(start_slave)

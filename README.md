@@ -43,12 +43,12 @@ défaut ; sinon ceux du `PATH`). Le Makefile marche avec le `make` de macOS (3.8
 Makefile           make → <nom du dossier>.32x
 src/               le jeu, en C pour les SH2 (+ .S optionnels, compilés
                    automatiquement s'il y en a)
-  main.c           master_main() et slave_main() : la boucle de jeu
+  main.c           start_master()/start_slave() et les boucles de jeu
   plane.c/.h       une ligne de plan de tiles 16x16, défilement quelconque
   sprite.c/.h      sprites, index 0 transparent (zone overwrite)
 assets/            images BMP 8 bits + assets.txt, convertis par make
 kit32x/            identique d'un projet à l'autre
-  sh2_start.S      démarrage des SH2 (vecteurs, poignée de main, BSS)
+  sh2_start.S      démarrage des SH2 (vecteurs, initialisation CPU, BSS)
   sh2.ld           carte mémoire SH2 (tout en SDRAM, 224 Ko)
   md68k.s          côté 68000 : démarrage 32X, manette → COMM4
   hw32x.h/.c       registres, frame buffer, palette, échange, COMM
@@ -69,8 +69,9 @@ make                                 # → monjeu.32x (le nom vient du dossier)
 
 `icd_mars.bin` est copié avec le reste (il n'est pas versionné, mais il
 est dans le dossier). Ensuite, remplacer `src/` et `assets/` par le jeu :
-il faut `master_main()` et `slave_main()`, qui ne reviennent jamais, et
-`assets/assets.txt`. `kit32x/` et le `Makefile` restent tels quels.
+il faut `start_master()`, `start_slave()`, `master_main()` et
+`slave_main()`, qui ne reviennent jamais, ainsi que `assets/assets.txt`.
+`kit32x/` et le `Makefile` restent tels quels.
 
 ## C et assembleur
 
@@ -92,9 +93,11 @@ relie les appels. Règles :
 
 ## Ce que fournit le kit
 
-- **Démarrage** : la BootROM copie l'image SH2 (ROM 10000h) en SDRAM
-  (0600 0000h) ; Master et Slave partent de `_start` puis appellent
-  `master_main()` / `slave_main()`. Pas d'interruptions.
+- **Démarrage** : l'initialisation 32X copie l'image SH2 (ROM 10000h) en
+  SDRAM (0600 0000h). `_start` initialise chaque CPU ; le Master efface
+  la BSS avant d'appeler `start_master()`. Celui-ci synchronise les CPU
+  et appelle `master_main()` ; `start_slave()` attend la libération par le
+  Master avant d'appeler `slave_main()`. Pas d'interruptions.
 - **COMM4** : la manette (octet SACBRLDU, 1 = appuyé, `HW_PAD_*`), écrite
   par le 68000 à chaque image ; `hw_pad()` la lit. COMM1 à COMM7 sont
   libres pour le jeu.

@@ -1,10 +1,10 @@
 /* =========================================================================
    Carte mémoire SH2 (kit32x).
 
-   La BootROM 32X copie l'image de la cartouche (ROM 10000h, voir md68k.s)
-   en SDRAM (0600 0000h), puis l'exécute en place : code, données, tiles,
-   tilemaps, sprites. La BSS suit l'image ; les piles sont en haut de la
-   SDRAM (Master : 0604 0000h, Slave : 0603 C000h, voir sh2_start.S).
+   L'initialisation 32X copie l'image de la cartouche (ROM 10000h, voir
+   md68k.s) en SDRAM (0600 0000h), puis l'exécute en place : code, données,
+   tiles, tilemaps, sprites. La BSS suit l'image ; les piles sont en haut
+   de la SDRAM (Master : 0604 0000h, Slave : 0603 C000h, voir sh2_start.S).
 
      0600 0000h  vecteurs, _start (0600 0240h), .text, .rodata, .data
                  puis la BSS

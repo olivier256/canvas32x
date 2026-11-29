@@ -48,21 +48,52 @@ typedef struct {
  */
 static Scene sharedScene;
 
-/*
- * 224 or 240 lines
- * On place `screenHeight` dans la section `.data` (Data Segment) parce que
- * le `start_master` de "sh2_start.S" efface la section `.bss`.
- * @see https://en.wikipedia.org/wiki/Data_segment
- */
-uint8_t screenHeight __attribute__((section(".data.screenHeight"))) = 224;
+/* 224 or 240 lines; initialized by start_master() before releasing the Slave. */
+uint8_t screenHeight;
 
-/*
- * Appelé par "sh2_start.S" dans le `start_master`
- */
-void init_screen_height(void) {
+static void init_screen_height(void) {
     volatile uint16_t *const bmr = (volatile uint16_t *)0x20004100;
     const uint16_t mode = *bmr; // Une seule lecture
     screenHeight = ((mode & 0x8000) != 0 && (mode & 0x0040) != 0) ? 240 : 224;
+}
+
+#define M_OK 0x4D5F4F4Bu
+#define S_OK 0x535F4F4Bu
+
+void master_main(void);
+void slave_main(void);
+
+/*
+ * Called by sh2_start.S after the Master has cleared the shared BSS.
+ * COMM0 is cleared only after all initialization, releasing both the
+ * Slave and the 68000.
+ */
+void start_master(void) {
+    while ((HW_ADAPTER & 0x8000u) == 0)
+        ;
+
+    while (HW_COMM2_3 != S_OK)
+        ;
+
+    init_screen_height();
+    BARRIER();
+    HW_COMM0_1 = 0;
+
+    master_main();
+}
+
+/*
+ * Called before the Master clears BSS, so this wait must remain independent
+ * of globals. The Master clears COMM0 only after BSS initialization.
+ */
+void start_slave(void) {
+    while (HW_COMM0_1 == M_OK)
+        ;
+
+    BARRIER();
+    HW_COMM2_3 = 0;
+
+    slave_main();
 }
 
 /*
@@ -115,9 +146,6 @@ static void draw(const Scene *s, int cpu) {
     sprite_draw(&lines, &asset_vaisseau, s->shipX, s->shipY);
 }
 
-/*
- * Appelé par sh2_start.S. À ce moment, le Slave est déjà démarré lui aussi.
- */
 void master_main(void) {
     /*
      * TODO: passer peut-être aussi le lineLength (aka, FRAME_BUFFER_WIDTH)
@@ -149,9 +177,6 @@ void master_main(void) {
     }
 }
 
-/*
- * Appelé par sh2_start.S
- */
 void slave_main(void) {
     uint16_t last = 0;
 

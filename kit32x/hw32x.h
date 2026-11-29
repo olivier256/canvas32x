@@ -31,6 +31,8 @@
 #define HW_VINT_CLEAR (*(volatile uint16_t *)0x20004016)
 
 #define COMM_PORT ((volatile uint16_t *)0x20004020)
+#define HW_COMM0_1 (*(volatile uint32_t *)0x20004020)
+#define HW_COMM2_3 (*(volatile uint32_t *)0x20004024)
 
 /* ---- VDP 32X -------------------------------------------------------- */
 

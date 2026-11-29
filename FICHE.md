@@ -33,8 +33,8 @@ La compétence « portage-32x » de mon compte décrit la même méthode.
 projet/
   Makefile         make → projet.32x (nom du dossier) ; make AUTOPAD=0x48 ;
                    make test ; options TITLE=, ROM_SIZE=, EXTRA_CFLAGS=, CROSS=
-  src/             le jeu en C pour les SH2 : master_main(), slave_main()
-                   (ne reviennent jamais) ; + .S optionnels
+  src/             le jeu en C pour les SH2 : start_master(),
+                   start_slave(), master_main(), slave_main() ; + .S optionnels
   assets/          BMP 8 bits indexés + assets.txt (plane|sprite nom fichier)
   kit32x/          identique d'un projet à l'autre
     sh2_start.S, sh2.ld   démarrage et carte mémoire SH2 (224 Ko en SDRAM)
@@ -95,10 +95,12 @@ seulement (`-Wa,--isa=sh2`). L'assembleur ne doit pas contraindre le C.
   4, PC 0600 0240h, VBR 0600 0000h / 0600 0120h. ICD en 3F0h–7FFh, puis
   `bcc.w`. Après l'ICD, la cartouche est en 880000h pour le 68000 : code
   relogeable, table de sauts `jmp 880000h+…` en 200h.
-- Poignée de main : 'M_OK' (COMM0-1) et 'S_OK' (COMM2-3) ; le 68000
-  attend 'M_OK' et met FM à 1 ; le Master attend FM puis 'S_OK', efface la
-  BSS puis COMM0-1 ; le Slave attend que COMM0-1 change, puis efface
-  COMM2-3.
+- Poignée de main : les BIOS SH2 publient 'M_OK' (COMM0-1) puis 'S_OK'
+  (COMM2-3). Le 68000 attend 'M_OK' et met FM à 1. `_start` efface la BSS
+  côté Master avant `start_master()` ; le Slave peut déjà être dans
+  `start_slave()`, qui attend sans accéder à la BSS. `start_master()`
+  attend FM et 'S_OK', puis efface COMM0-1 pour libérer le Slave et le
+  68000. `start_slave()` efface alors COMM2-3.
 - FRT et purge du cache (CCR FFFF FE92h) au démarrage de chaque SH2.
 
 **Vidéo 32X**
