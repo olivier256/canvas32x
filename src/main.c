@@ -69,7 +69,8 @@ void slave_main(void);
  * Slave and the 68000.
  */
 void start_master(void) {
-    while ((HW_ADAPTER & 0x8000u) == 0)
+    // waitForFMSet. Set by md68k.s
+    while ((*interruptMaskRegister & 0x8000u) == 0)
         ;
 
     while (HW_COMM2_3 != S_OK)

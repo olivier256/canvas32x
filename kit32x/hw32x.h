@@ -27,7 +27,9 @@
 
 /* ---- Registres système ---------------------------------------------- */
 
-#define HW_ADAPTER (*(volatile uint16_t *)0x20004000) /* FM : bit 15 */
+/* Interrupt Mask Register (IMR), FM in bit 15. */
+extern volatile uint16_t *const interruptMaskRegister;
+
 #define HW_VINT_CLEAR (*(volatile uint16_t *)0x20004016)
 
 #define COMM_PORT ((volatile uint16_t *)0x20004020)
