@@ -58,8 +58,11 @@ SYMBOL(_start):
 	mov     #0xF0, r0               /* SR.I = 15 : aucune interruption */
 	ldc     r0, sr
 
-	/* Restrictions sur le FRT (32X Hardware Manual, « Restrictions
-	   Concerning SH2 Interrupt ») */
+	/*
+	 * Restrictions sur le FRT (32X Hardware Manual, « Restrictions
+	 * Concerning SH2 Interrupt »)
+	 */
+restrictions:
 	mov.l   frt_base, r1            /* FFFF FE10h */
 	mov     #1, r0
 	mov.b   r0, @r1                 /* TIER : bit 0 toujours à 1 */
@@ -77,80 +80,78 @@ SYMBOL(_start):
 	mov.b   r0, @(2, r1)            /* FRC = 0 */
 	mov.b   r0, @(3, r1)
 
-	/* Cache : coupé, purgé, puis rallumé (4 voies, 4 Ko) */
-	mov.l   CCR, r1
+cache:
+	mov.l   CCR, r1			// W1 W0 — CP TW OD ID CE
 	mov     #0, r0
-	mov.b   r0, @r1
-	mov     #0x10, r0               /* Set CP : Cache purge */
-	mov.b   r0, @r1
-	mov     #0x01, r0               /* Set CE : Cache Enabled */
-	mov.b   r0, @r1
+	mov.b   r0, @r1			// Disable Cache
+	mov     #0x10, r0
+	mov.b   r0, @r1			// Cache purge
+	mov     #0x01, r0
+	mov.b   r0, @r1			// Enable Cache, 4-way
+
 
 	stc     vbr, r0
 	mov.l	@(4,r0),r15		// Set VBR
 	/*
-	 * Le BIOS lit la valeur CART 3E4h+8*4 et sette le VBR
-	 * 0600 0000h pour le Master, 0600 0120h pour le Slave
+	 * Dans la BootROM, on lit la valeur 2200 03E4h + 8*4 (CART)
+	 * et on sette le VBR : 0600 0000h pour le Master,
+	 * 0600 0120h pour le Slave
 	 */
 	tst     #0x20, r0
-	bf      .Lslave
+	bf      slave
+	bra	master
+	nop
+
+	.balign	4
+frt_base:       .long   0xFFFFFE10
+CCR:            .long   0xFFFFFE92
+
 
 /* ---- Master ------------------------------------------------------------ */
 
-.Lmaster:
-	/* La BSS partagée est effacée une seule fois, par le Master. */
+master:
+clearBSS:
 	mov.l   bss_start, r2
 	mov.l   bss_end, r3
+	cmp/hs  r3, r2
+	bt      .bssCleared	// Si bss_end <= bss_start, on n'efface pas BSS
 	mov     #0, r0
-	bra     2f
-	nop
-1:      mov.l   r0, @r2
+.loopBss:
+	mov.l   r0, @r2
 	add     #4, r2
-2:      cmp/hs  r3, r2
-	bf      1b
+	cmp/hs  r3, r2
+	bf      .loopBss
+.bssCleared:
 
 	mov.l   start_master_addr, r0
 	jsr     @r0
 	nop
-	bra     exception_halt          /* start_master ne revient pas */
-	nop
+.LhaltMaster:
+	bra     .LhaltMaster	// Si `start_master` revient,
+	nop			// c'est une erreur qu'il faut bloquer
 
-	.align	4
+	.balign	4
+bss_start:      .long   __bss_start	/* symboles du script sh2.ld */
+bss_end:        .long   __bss_end
 start_master_addr:
 	.long   SYMBOL(start_master)
 
 /* ---- Slave ------------------------------------------------------------- */
 
-.Lslave:
+slave:
 	mov.l   start_slave_addr, r0
 	jsr     @r0
 	nop
-	bra     exception_halt          /* start_slave ne revient pas */
-	nop
+.LhaltSlave:
+	bra	.LhaltSlave	// Si `slave_master` revient,
+	nop			// c'est une erreur qu'il faut bloquer
 
+	.balign	4
+start_slave_addr:
+	.long   SYMBOL(start_slave)
+
+
+/* ---- Interruptions ------------------------------------------------------ */
 exception_halt:
 	bra     exception_halt
 	nop
-
-
-
-	.align  4
-frt_base:       .long   0xFFFFFE10
-
-/*
-Cache Control Register
-W1 W0 — CP TW OD ID CE
-*/
-CCR:            .long   0xFFFFFE92
-
-/*
-Interrupt Mask Register (2000_4000h)
-FM - - - - ADEN CART HEN   - - - - V H CMD PWM
-	FM: VDP Access Authorization
-	0: MEGA DRIVE (initial value)
-	1: SH2
-*/
-bss_start:      .long   __bss_start   /* symboles du script ld */
-bss_end:        .long   __bss_end
-start_slave_addr:
-	.long   SYMBOL(start_slave)
