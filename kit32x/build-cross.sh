@@ -4,7 +4,7 @@
 # ~/opt/cross (ou PREFIX) :
 #   - binutils + gcc sh-elf : C seulement, sans bibliothèque C, pour SH2
 #     gros-boutiste (-m2 -mb par défaut), avec sa libgcc (division) ;
-#   - binutils m68k-elf (as, ld, objcopy pour md68k.s).
+#   - binutils + gcc m68k-elf : C sans bibliothèque C pour le 68000.
 #
 # macOS (Apple Silicon ou Intel) : il faut les outils en ligne de commande
 # Xcode (xcode-select --install) et, par Homebrew : gmp mpfr libmpc.
@@ -103,11 +103,36 @@ if [ ! -x "$PREFIX/bin/sh-elf-gcc" ]; then
 fi
 echo "gcc sh-elf : ok"
 
+# ---- gcc m68k-elf -----------------------------------------------------------
+# Le 68000 reste sans bibliothèque C ni runtime ; le démarrage et le lien
+# sont assurés par md68k.s et le Makefile du projet.
+if [ ! -x "$PREFIX/bin/m68k-elf-gcc" ]; then
+  rm -rf build-gcc-m68k
+  mkdir build-gcc-m68k
+  # shellcheck disable=SC2086
+  (cd build-gcc-m68k &&
+    "../$GCC/configure" --target=m68k-elf --prefix="$PREFIX" \
+      --with-cpu=68000 --disable-multilib \
+      --enable-languages=c --without-headers --with-newlib \
+      --disable-nls --disable-shared --disable-threads --disable-libssp \
+      --disable-libquadmath --disable-libgomp --disable-libatomic \
+      --disable-decimal-float --disable-lto --with-system-zlib $GCC_LIBS \
+      >configure.log 2>&1 &&
+    make -j"$JOBS" all-gcc MAKEINFO=true >make.log 2>&1 &&
+    make install-gcc MAKEINFO=true >install.log 2>&1) ||
+    { echo "Échec de gcc m68k-elf : voir $WORK/build-gcc-m68k/*.log" >&2; exit 1; }
+fi
+echo "gcc m68k-elf : ok"
+
 # ---- Vérification -----------------------------------------------------------
 printf 'int f(int a, int b) { return a / b; }\n' > test.c
 sh-elf-gcc -m2 -mb -O2 -c test.c -o test.o
 sh-elf-gcc -m2 -mb -nostdlib -e _f -o test.elf test.o -lgcc
+printf 'void f(void) {}\n' > test-m68k.c
+m68k-elf-gcc -m68000 -mpcrel -Os -ffreestanding -fno-builtin \
+  -c test-m68k.c -o test-m68k.o
 echo
 "$PREFIX/bin/sh-elf-gcc" --version | head -1
+"$PREFIX/bin/m68k-elf-gcc" --version | head -1
 "$PREFIX/bin/m68k-elf-as" --version | head -1
 echo "Outils installés dans $PREFIX/bin. Les sources ($WORK) peuvent être effacées."

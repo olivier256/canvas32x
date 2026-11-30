@@ -32,6 +32,7 @@ CROSS  ?= $(HOME)/opt/cross/bin
 SH     ?= $(if $(wildcard $(CROSS)/sh-elf-gcc),$(CROSS)/sh-elf-,sh-elf-)
 M68K   ?= $(if $(wildcard $(CROSS)/m68k-elf-as),$(CROSS)/m68k-elf-,$(if \
             $(shell command -v m68k-elf-as 2>/dev/null),m68k-elf-,m68k-linux-gnu-))
+M68KCC ?= $(M68K)gcc
 HOSTCC ?= cc
 
 # ---- Options de compilation SH2 --------------------------------------------
@@ -41,6 +42,8 @@ CFLAGS  := -m2 -mb -O2 -std=c99 -ffreestanding -fno-builtin \
            -fno-tree-loop-distribute-patterns -Wall -Wextra \
            -I$(KIT) -Isrc -I$(BUILD) $(EXTRA_CFLAGS)
 ASFLAGS := -m2 -mb -Wa,--isa=sh2 -I$(KIT) -Isrc -I$(BUILD)
+M68KCFLAGS := -m68000 -mpcrel -Os -std=c99 -ffreestanding -fno-builtin \
+              -Wall -Wextra
 LDFLAGS := -m2 -mb -nostdlib -T $(KIT)/sh2.ld -Wl,-Map,$(BUILD)/sh2.map \
            -Wl,--no-warn-rwx-segments
 
@@ -92,6 +95,11 @@ $(BUILD)/src/%.o: src/%.S | $(ASSETS_H)
 $(BUILD)/assets.o: $(BUILD)/assets.c
 	$(SH)gcc $(CFLAGS) -c $< -o $@
 
+# ---- C 68000 ----------------------------------------------------------------
+$(BUILD)/genesis.o: $(KIT)/genesis.c
+	@mkdir -p $(@D)
+	$(M68KCC) $(M68KCFLAGS) -MMD -MP -c $< -o $@
+
 $(BUILD)/sh2.bin: $(OBJS) $(KIT)/sh2.ld
 	$(SH)gcc $(LDFLAGS) -o $(BUILD)/sh2.elf $(OBJS) -lgcc
 	$(SH)objcopy -O binary -j .vectors -j .text -j .rodata -j .data \
@@ -104,18 +112,25 @@ $(BUILD)/title.inc: Makefile
 	  "$(TITLE)" "$(TITLE)" > $@
 
 # L'image SH2 est copiée par mots longs : taille arrondie à 4 octets.
-$(ROM): $(BUILD)/sh2.bin $(KIT)/md68k.s $(BUILD)/title.inc $(ICD)
+$(ROM): $(BUILD)/sh2.bin $(BUILD)/genesis.o $(KIT)/md68k.s $(BUILD)/title.inc $(ICD)
 	@test "$$(wc -c < $(ICD))" -eq 1040 || \
 	  { echo "$(ICD) doit faire 1040 octets (ICD 32X de Sega)" >&2; exit 1; }
-	@size=$$(( ($$(wc -c < $(BUILD)/sh2.bin) + 3) / 4 * 4 )); \
+	@set -e; set -x; \
+	size=$$(( ($$(wc -c < $(BUILD)/sh2.bin) + 3) / 4 * 4 )); \
 	if [ $$((65536 + size)) -gt $(ROM_SIZE) ]; then \
 	  echo "Image SH2 trop grande ($$size octets) pour ROM_SIZE" >&2; exit 1; fi; \
-	set -x; \
 	$(M68K)as -m68000 -I $(dir $(ICD)) -I $(BUILD) $(PAD_DEF) \
 	  --defsym SH2_SIZE=$$size --defsym ROM_SIZE=$(ROM_SIZE) \
-	  -o $(BUILD)/md68k.o $(KIT)/md68k.s && \
-	$(M68K)ld -Ttext=0 -e 0 -o $(BUILD)/md68k.elf $(BUILD)/md68k.o && \
-	$(M68K)objcopy -O binary -j .text $(BUILD)/md68k.elf $(BUILD)/md68k.bin && \
+	  -o $(BUILD)/md68k.o $(KIT)/md68k.s; \
+	$(M68K)ld -Ttext=0 -e 0 -o $(BUILD)/md68k.elf \
+	  $(BUILD)/md68k.o $(BUILD)/genesis.o; \
+	$(M68K)objcopy -O binary -j .text -j .rodata -j .data \
+	  $(BUILD)/md68k.elf $(BUILD)/md68k.bin; \
+	md68k_size=$$(wc -c < $(BUILD)/md68k.bin); \
+	if [ $$md68k_size -gt 65536 ]; then \
+	  echo "Image 68000 trop grande ($$md68k_size octets, maximum 65536)" >&2; exit 1; fi; \
+	dd if=/dev/zero bs=1 count=$$((65536 - md68k_size)) \
+	  >> $(BUILD)/md68k.bin 2>/dev/null; \
 	dd if=/dev/zero bs=1024 count=$$(( $(ROM_SIZE) / 1024 )) 2>/dev/null | \
 	  cat $(BUILD)/md68k.bin $(BUILD)/sh2.bin - | head -c $(ROM_SIZE) > $@
 	@shasum -a 256 "$@"
@@ -127,4 +142,4 @@ test: $(ROM)
 clean:
 	rm -rf $(BUILD) $(PROJECT).32x $(PROJECT)-autopad.32x
 
--include $(OBJS:.o=.d)
+-include $(OBJS:.o=.d) $(BUILD)/genesis.d

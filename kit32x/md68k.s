@@ -16,7 +16,8 @@
 |
 | Après l'ICD, la cartouche n'est plus en 000000h mais en 880000h : tout
 | le code ci-dessous n'utilise que des branchements relatifs (bra, bsr,
-| bcc) et des adresses de registres, jamais l'adresse d'une étiquette.
+| bcc) pour les appels internes. Le C emploie -mpcrel et réserve les
+| adresses absolues aux registres matériels.
 |
 | Donnés par le Makefile (--defsym) : SH2_SIZE (taille de l'image SH2,
 | multiple de 4), ROM_SIZE, et en option AUTOPAD. Le nom du jeu vient de
@@ -30,11 +31,6 @@
         .equ    Z80_BUSREQ, 0xA11100
         .equ    VDP_DATA,   0xC00000
         .equ    VDP_CTRL,   0xC00004
-
-        .equ    ACR,        0xA15100    | Adapter Control Register
-        .equ    COMM0,      0xA15120    | COMM0-1 (mot long)
-
-        .equ    M_OK,       0x4D5F4F4B  | 'M_OK'
 
         .text
         .org    0
@@ -114,39 +110,7 @@ exception_rte:
 
 init_32x:
         move.w  #0x2700, %sr            | aucune interruption
-
-        | Manette 1 : TH (PD6) en sortie, le reste en entrée
-        move.w  #0x100, Z80_BUSREQ
-        move.b  #0x40, CTRL1
-        move.b  #0x40, DATA1            | TH haut au repos
-        move.w  #0, Z80_BUSREQ
-
-        | VDP Mega Drive : mode 5, H40, affichage, fond noir (couleur 0).
-        | Il reste disponible pour autre chose : la 32X s'affiche devant.
-        lea     VDP_CTRL, %a1
-        move.w  #0x8004, (%a1)          | pas de H_INT
-        move.w  #0x8144, (%a1)          | affichage, mode 5, pas de V_INT
-        move.w  #0x8700, (%a1)          | couleur de fond : palette 0, 0
-        move.w  #0x8C81, (%a1)          | H40
-        move.w  #0x8F02, (%a1)          | auto-incrément 2
-        move.l  #0xC0000000, (%a1)      | CRAM 0
-        move.w  #0x0000, VDP_DATA       | noir
-
-.waitForM_OK:
-1:      cmp.l   #M_OK, COMM0
-        bne.s   .waitForM_OK
-
-        ori.b   #0x80, ACR              | Set FM, VDP Access Authorization = SH2
-
-| A1_5100h FM - - - - - - - REN - - - - - RES ADEN
-| FM: VDP Access Authorization
-|         0: MD (Initial value)
-|         1: SH2
-
-
-.waitForMasterStarted:
-1:      cmp.l   #M_OK, COMM0
-        beq.s   .waitForMasterStarted
+        bsr.w   start_genesis          | initialisation C, retour à la boucle
 
 | ---- Boucle : une lecture de manette par image ----------------------------
 
@@ -193,5 +157,3 @@ read_pad:
         or.w    %d1, %d0                | SACBRLDU
         not.b   %d0                     | 1 = appuyé
         rts
-
-        .org    0x10000                 | l'image SH2 suit (Makefile)
