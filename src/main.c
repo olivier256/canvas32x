@@ -76,6 +76,7 @@ void start_master(void) {
     while ((*interruptMaskRegister & 0x8000u) == 0)
         ;
 
+    // waitForSlaveReady
     while (commPortAsLong[1] != S_OK)
         ;
 
@@ -91,6 +92,7 @@ void start_master(void) {
  * of globals. The Master clears COMM0 only after BSS initialization.
  */
 void start_slave(void) {
+    // waitForMasterReady
     while (commPortAsLong[0] == M_OK)
         ;
 
@@ -139,9 +141,8 @@ static void updateSceneFromPad(Scene *s, unsigned pad) {
     s->scrollX += scrollStep(pad);
 }
 
-// TODO: renommer `cpu` en `firstLine`
-static void draw(const Scene *s, int cpu) {
-    const Lines lines = {.firstLine = cpu, .lineStep = 2};
+static void draw(const Scene *s, int firstLine) {
+    const Lines lines = {.firstLine = firstLine, .lineStep = 2};
 
     /* Le plan fait 256 lignes ; on en montre les 224 du bas */
     for (int y = lines.firstLine; y < screenHeight; y += lines.lineStep)
