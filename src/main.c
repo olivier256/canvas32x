@@ -45,13 +45,7 @@ typedef struct {
 static Scene sharedScene;
 
 /* 224 or 240 lines; initialized by start_master() before releasing the Slave. */
-uint8_t screenHeight;
-
-static void init_screen_height(void) {
-    volatile uint16_t *const bmr = (volatile uint16_t *)0x20004100;
-    const uint16_t mode = *bmr; // Une seule lecture
-    screenHeight = ((mode & 0x8000) != 0 && (mode & 0x0040) != 0) ? 240 : 224;
-}
+uint8_t screenHeight = 224;
 
 #define M_OK 0x4D5F4F4Bu
 #define S_OK 0x535F4F4Bu
@@ -73,7 +67,14 @@ void start_master(void) {
     while (commPortAsLong[1] != S_OK)
         ;
 
-    init_screen_height();
+    const uint16_t mode = *bitmapModeRegister; // Une seule lecture
+    const int pal = (mode & 0x8000) != 0;
+    const int pal240 = (mode & 0x0040) != 0;
+    if (pal && pal240) {
+        screenHeight = 240;
+    } else {
+        screenHeight = 224;
+    }
 
     barrier();
 

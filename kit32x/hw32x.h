@@ -40,6 +40,8 @@ extern volatile uint32_t *const commPortAsLong;
 /* ---- VDP 32X -------------------------------------------------------- */
 
 #define HW_BITMAP_MODE (*(volatile uint16_t *)0x20004100)
+extern volatile uint16_t *const bitmapModeRegister;
+
 // #define HW_SHIFT (*(volatile uint16_t *)0x20004102)
 #define HW_FBCR (*(volatile uint16_t *)0x2000410A)
 #define HW_PALETTE ((volatile uint16_t *)0x20004200)
