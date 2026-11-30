@@ -10,8 +10,14 @@ volatile uint16_t *const bitmapModeRegister = (volatile uint16_t *)0x20004100;
 volatile uint16_t *const frameBufferControlRegister = (volatile uint16_t *)0x2000410A;
 volatile uint16_t *const palette = (volatile uint16_t *)0x20004200;
 
-volatile uint16_t *const frameBuffer = (volatile uint16_t *)0x24000000;
-volatile uint16_t *const overwrite = (volatile uint16_t *)0x24020000;
+volatile uint8_t *const frameBufferAsByte = (volatile uint8_t *)0x24000000;
+volatile uint16_t *const frameBufferAsWord = (volatile uint16_t *)0x24000000;
+volatile uint8_t *const overwriteAsByte = (volatile uint8_t *)0x24020000;
+volatile uint16_t *const overwriteAsWord = (volatile uint16_t *)0x24020000;
+
+uint32_t getPixelAddr(uint16_t frameBufferWidth, int x, int y) {
+    return (uint32_t)(LINE_TABLE_OFFSET + y * frameBufferWidth + x);
+}
 
 /*
  * Swapping the Frame Buffer is allowed during V Blank (VBLK = 1) or

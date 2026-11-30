@@ -53,9 +53,8 @@ static Scene sharedScene;
 void master_main(void);
 void slave_main(void);
 
-/* Remplit la table de lignes du frame buffer de dessin */
-static void initLineTable(void) {
-    volatile uint16_t *table = (volatile uint16_t *)HW_FB;
+void initLineTable(void) {
+    volatile uint16_t *table = frameBufferAsWord;
     for (int y = 0; y < screenHeight; y++)
         table[y] = (uint16_t)((512 + y * frameBufferWidth) / 2);
 }

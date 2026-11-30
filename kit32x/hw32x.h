@@ -7,7 +7,10 @@
 #define SCREEN_WIDTH 320
 extern uint8_t screenHeight;
 
-/* Défini dans sh2_start.S */
+/**
+ * @brief Indicates whether the current SH2 is the Master CPU. Set by `sh2_start.S`
+ * @return true if the current CPU is the Master CPU, false otherwise.
+ */
 bool isMaster(void);
 
 /*
@@ -43,16 +46,14 @@ void swapFrameBuffer(void);
      à partir de LINE_TABLE_OFFSET (en octets). */
 #define LINE_TABLE_OFFSET 512
 
-#define HW_FB ((volatile uint8_t *)0x24000000)
-extern volatile uint16_t *const frameBuffer;
+extern volatile uint8_t *const frameBufferAsByte;
+extern volatile uint16_t *const frameBufferAsWord;
 
-#define HW_FB_OVERWRITE ((volatile uint8_t *)0x24020000)
-extern volatile uint16_t *const overwrite;
+extern volatile uint8_t *const overwriteAsByte;
+extern volatile uint16_t *const overwriteAsWord;
 
 /* Position du pixel (x, y) en octets depuis le début du frame buffer */
-static inline uint32_t getPixelAddr(uint16_t frameBufferWidth, int x, int y) {
-    return (uint32_t)(LINE_TABLE_OFFSET + y * frameBufferWidth + x);
-}
+uint32_t getPixelAddr(uint16_t frameBufferWidth, int x, int y);
 
 /* ---- Manette ---------------------------------------------------------
      Lue par le 68000 (md68k.s) à chaque VBlank Mega Drive, 1 = appuyé. */
@@ -76,14 +77,5 @@ static inline uint32_t getPixelAddr(uint16_t frameBufferWidth, int x, int y) {
 #define barrier() __asm__ volatile("" ::: "memory")
 
 /* ---- Fonctions (hw32x.c) ---------------------------------------------- */
-
-/* À appeler par le Master seul, au démarrage : table de lignes dans les
-     deux frame buffers, palette (256 couleurs 0bbbbbgggggrrrrr), puis mode
-     Packed Pixel. */
-void hw_video_init(const uint16_t *palette);
-
-/* Échange les frame buffers et attend que ce soit fait (au VBlank) :
-     au plus un échange par image, 60 images/s au mieux. Master seul. */
-void swapFrameBuffer(void);
 
 #endif

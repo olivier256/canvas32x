@@ -9,13 +9,13 @@
 static void copyRow(uint32_t offset, const uint8_t *src, int n) {
     if (offset & 1) {
         if (*src != 0)
-            HW_FB_OVERWRITE[offset] = *src;
+            overwriteAsByte[offset] = *src;
         offset++;
         src++;
         n--;
     }
 
-    volatile uint16_t *dst = (volatile uint16_t *)(HW_FB_OVERWRITE + offset);
+    volatile uint16_t *dst = (volatile uint16_t *)(overwriteAsByte + offset);
     for (; n >= 2; n -= 2) {
         const uint16_t pair = (uint16_t)((src[0] << 8) | src[1]);
         if (pair != 0)

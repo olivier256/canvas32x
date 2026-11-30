@@ -89,7 +89,7 @@ void plane_draw_line(uint16_t frameBufferWidth, int y, const Tilemap *map, const
 
     const int x = scrollX & widthMask;
     const int col = x >> 2;
-    volatile uint32_t *dst = (volatile uint32_t *)(HW_FB + getPixelAddr(frameBufferWidth, 0, y));
+    volatile uint32_t *dst = (volatile uint32_t *)(frameBufferAsByte + getPixelAddr(frameBufferWidth, 0, y));
 
     switch (x & 3) {
     case 0:
