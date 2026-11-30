@@ -215,19 +215,22 @@ void master_main(void) {
 }
 
 void slave_main(void) {
-    uint16_t last = 0;
+    uint16_t previousFrame = 0;
 
     for (;;) {
-        uint16_t frame;
-        while ((frame = commPortAsWord[1]) == last)
-            ;
+        uint16_t currentFrame;
+        do {
+            currentFrame = commPortAsWord[1];
+        } while (currentFrame == previousFrame);
+
         barrier();
+
         const Scene scene = *CACHE_THROUGH(&sharedScene);
 
         draw(&scene, 1);
 
         barrier();
-        commPortAsWord[2] = frame;
-        last = frame;
+        commPortAsWord[2] = currentFrame;
+        previousFrame = currentFrame;
     }
 }

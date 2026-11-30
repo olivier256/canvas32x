@@ -1,43 +1,25 @@
 #ifndef HW32X_H
 #define HW32X_H
 
-/* =========================================================================
-     kit32x : accès au matériel 32X depuis le C des SH2.
-
-     Adresses vues du SH2 (32X Hardware Manual). Toutes celles-ci sont
-     « cache-through » (bit 29 à 1) : jamais de copie en cache.
-
-         2000 4000h  registres système (FM, interruptions, COMM)
-         2000 4100h  registres du VDP 32X (mode, FBCR...)
-         2000 4200h  palette, 256 mots
-         2200 0000h  la ROM de la cartouche (lecture seule)
-         2400 0000h  frame buffer de dessin (DRAM)
-         2402 0000h  le même, en zone overwrite (octets nuls ignorés)
-         0600 0000h  SDRAM (256 Ko), avec cache ; 2600 0000h sans cache
-
-     Règles du VDP 32X :
-     - frame buffer et palette : accès 16 bits (ou 32) ; jamais de memcpy
-         ni de memset (qui écrivent octet par octet) ;
-     - palette : en mode Blank, ou pendant les blanks ;
-     - l'échange de frame buffer (FS) n'est pris en compte qu'au VBlank :
-         swapFrameBuffer() s'en occupe.
-     ========================================================================= */
-
+#include <stdbool.h>
 #include <stdint.h>
 
 #define SCREEN_WIDTH 320
 extern uint8_t screenHeight;
+
+/* Défini dans sh2_start.S */
+bool isMaster(void);
 
 /*
  * `FM - - - - - ADEN CART   HEN - - - V H CMD PWM`
  */
 extern volatile uint16_t *const interruptMaskRegister;
 
+/* Comm Port seen as a 16 byte array */
 extern volatile uint8_t *const commPortAsByte;
-
-/* Comm Port seen as a 16-bits word */
+/* Comm Port seen as a 8 16-bits words array */
 extern volatile uint16_t *const commPortAsWord;
-/* Comm Port seen as a 32-bits long word */
+/* Comm Port seen as a 4 32-bits long words array */
 extern volatile uint32_t *const commPortAsLong;
 
 /*

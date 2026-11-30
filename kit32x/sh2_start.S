@@ -151,6 +151,26 @@ start_slave_addr:
 	.long   SYMBOL(start_slave)
 
 
+
+/* ---- Fonctions externes ------------------------------------------------- */
+
+
+	.global SYMBOL(isMaster)
+SYMBOL(isMaster):
+	stc     vbr, r0
+	mov.l   .Lmaster_vbr, r1
+	cmp/eq  r1, r0
+	movt    r0
+	rts
+	nop
+
+	.balign	4
+.Lmaster_vbr:
+	.long   0x06000000
+
+
+
+
 /* ---- Interruptions ------------------------------------------------------ */
 exception_halt:
 	bra     exception_halt
