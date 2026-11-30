@@ -104,12 +104,16 @@ validés lors de cette construction :
   `Frameworks` pointant vers le framework x86_64.
 
 Aucun Homebrew Intel global n'a été installé. Le binaire et les fichiers
-temporaires sous `/tmp` ne sont pas une dépendance durable du projet ; si
-leur emplacement change ou si la machine est redémarrée, il faudra
-reconstruire BlastEm. La commande Make ci-dessus n'est pas une procédure
-macOS entièrement autonome : il faut d'abord rendre disponibles les
-dépendances x86_64 ; leur installation ou compilation est actuellement
-manuelle, pas scriptée dans le dépôt.
+temporaires sous `/tmp` ne sont pas une dépendance durable du projet. Pour
+éviter de perdre la build au prochain redémarrage, une copie a été placée
+dans `$HOME/emu/blastem-x86-instrumented`. Son lien `Frameworks` dépend du
+`SDL2.framework` x86_64 de l'installation BlastEm standard ; conserver cette
+installation ou réparer le lien si elle est déplacée.
+
+La commande Make ci-dessus n'est pas une procédure macOS entièrement
+autonome : il faut d'abord rendre disponibles les dépendances x86_64 ; leur
+installation ou compilation est actuellement manuelle, pas scriptée dans
+le dépôt.
 
 Vérifier l'architecture avant de lancer un test :
 
@@ -123,7 +127,7 @@ La sortie attendue contient `Mach-O 64-bit executable x86_64`. Le script
 Sélectionner explicitement le binaire x86_64 :
 
 ```sh
-BLASTEM=/chemin/vers/blastem-x86_64-instrumente make test
+BLASTEM="$HOME/emu/blastem-x86-instrumented/blastem" make test
 ```
 
 Les BIOS sont cherchés à la racine du projet par défaut ; utiliser
