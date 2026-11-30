@@ -20,49 +20,40 @@
          ni de memset (qui écrivent octet par octet) ;
      - palette : en mode Blank, ou pendant les blanks ;
      - l'échange de frame buffer (FS) n'est pris en compte qu'au VBlank :
-         hw_flip() s'en occupe.
+         swapFrameBuffer() s'en occupe.
      ========================================================================= */
 
 #include <stdint.h>
 
-/* ---- Registres système ---------------------------------------------- */
-
-/* Interrupt Mask Register (IMR), FM in bit 15. */
+/*
+ * `FM - - - - - ADEN CART   HEN - - - V H CMD PWM`
+ */
 extern volatile uint16_t *const interruptMaskRegister;
 
-/* COMM registers, indexed in units of the selected access width. */
 extern volatile uint8_t *const commPortAsByte;
-extern volatile uint16_t *const commPortAsShort;
+
+/* Comm Port seen as a 16-bits word */
+extern volatile uint16_t *const commPortAsWord;
+/* Comm Port seen as a 32-bits long word */
 extern volatile uint32_t *const commPortAsLong;
 
-// #define HW_VINT_CLEAR (*(volatile uint16_t *)0x20004016)
-
-/* ---- VDP 32X -------------------------------------------------------- */
-
-#define HW_BITMAP_MODE (*(volatile uint16_t *)0x20004100)
+/*
+ * `PAL - - - - - - -   PRI 240 - - - - M1 M0`
+ */
 extern volatile uint16_t *const bitmapModeRegister;
 
-// #define HW_SHIFT (*(volatile uint16_t *)0x20004102)
-#define HW_FBCR (*(volatile uint16_t *)0x2000410A)
-#define HW_PALETTE ((volatile uint16_t *)0x20004200)
-
-/* Mode (bits 0-1 de HW_BITMAP_MODE) */
-#define HW_MODE_BLANK 0
-#define HW_MODE_PACKED 1 /* un octet par pixel, palette de 256 couleurs */
-// #define HW_MODE_DIRECT 2 /* un mot par pixel, 0bbbbbgggggrrrrr */
-// #define HW_MODE_RLE 3
-
-/* FBCR */
-#define HW_FBCR_VBLK 0x8000 /* VBlank en cours */
-// #define HW_FBCR_HBLK 0x4000 /* HBlank en cours */
-// #define HW_FBCR_PEN 0x2000  /* palette accessible */
-#define HW_FBCR_FS 0x0001 /* frame buffer affiché */
+/*
+ * `VBLK HBLK PEN - - - - -   - - - - - - FEN FS`
+ */
+extern volatile uint16_t *const frameBufferControlRegister;
+extern volatile uint16_t *const palette;
 
 /* ---- Frame buffer --------------------------------------------------- */
 
 #define SCREEN_WIDTH 320
-
 extern uint8_t screenHeight;
+
+void swapFrameBuffer(void);
 
 /* Le frame buffer de dessin commence par la table de lignes : un mot par
      ligne, l'adresse (en mots) de ses pixels. hw_video_init() la remplit
@@ -71,7 +62,10 @@ extern uint8_t screenHeight;
 #define HW_FB_LINES 512
 
 #define HW_FB ((volatile uint8_t *)0x24000000)
+extern volatile uint16_t *const frameBuffer;
+
 #define HW_FB_OVERWRITE ((volatile uint8_t *)0x24020000)
+extern volatile uint16_t *const overwrite;
 
 /* Position du pixel (x, y) en octets depuis le début du frame buffer */
 static inline uint32_t hw_fb_offset(int x, int y) {
@@ -117,6 +111,6 @@ void hw_video_init(const uint16_t *palette);
 
 /* Échange les frame buffers et attend que ce soit fait (au VBlank) :
      au plus un échange par image, 60 images/s au mieux. Master seul. */
-void hw_flip(void);
+void swapFrameBuffer(void);
 
 #endif

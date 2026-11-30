@@ -1,23 +1,22 @@
 /* =========================================================================
-                                                                 Mini-démo de canvas32x : un plan qui défile, un
-     sprite, la manette.
+Mini-démo de canvas32x : un plan qui défile, un sprite, la manette.
 
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 Croix déplace
-                 le vaisseau C (maintenu)   plus vite A (maintenu)   arrête le
-     défilement B (maintenu)   défilement à l'envers
+Croix déplace le vaisseau
+    C (maintenu)   plus vite
+    A (maintenu)   arrête le défilement
+    B (maintenu)   défilement à l'envers
 
-                                                                 Les deux SH2 dessinent la même image, chacun
-     ses lignes : le Master les paires, le Slave les impaires.
+Les deux SH2 dessinent la même image, chacun ses lignes : le Master les paires, le Slave les impaires.
 
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 Master Slave
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 ------ -----
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 lit la manette,
-                 calcule la scène publie la scène, COMM_FRAME = n  --> lit la scène
-     dessine les lignes paires            dessine les lignes impaires attend
-                 COMM_SLAVE_DONE = n      <--  COMM_SLAVE_DONE = n échange les frame
-     buffers (VBlank) image suivante                       attend COMM_FRAME = n +
-     1
-                                                                 =========================================================================
+Master								Slave
+------								-----
+lit la manette,
+calcule la scène publie la scène, COMM_W[1] = n  --> lit la scène
+dessine les lignes paires           dessine les lignes impaires attend
+COMM_SLAVE_DONE = n      <--  COMM_W[2] = n
+échange les frame buffers (VBlank)
+image suivante				attend COMM_FRAME = n +     1
+=========================================================================
  */
 
 #include "assets.h" /* généré par img2c depuis assets/assets.txt */
@@ -53,6 +52,7 @@ uint8_t screenHeight = 224;
 void master_main(void);
 void slave_main(void);
 
+static void initLineTable(void);
 /*
  * Called by sh2_start.S after the Master has cleared the shared BSS.
  * COMM0 is cleared only after all initialization, releasing both the
@@ -76,11 +76,35 @@ void start_master(void) {
         screenHeight = 224;
     }
 
+    *bitmapModeRegister = (*bitmapModeRegister & 0xFFFC) | 0; // Set Blank mode
+
+    /*
+     * TODO: passer peut-être aussi le lineLength (aka, FRAME_BUFFER_WIDTH)
+     * et le screenHeight
+     */
+    initLineTable();
+    swapFrameBuffer();
+    initLineTable();
+    swapFrameBuffer();
+
+    for (int i = 0; i < 256; i++) {
+        palette[i] = asset_palette[i];
+    }
+
+    *bitmapModeRegister = (*bitmapModeRegister & 0xFFFC) | 1; // Set Packed Pixel mode
+
     barrier();
 
     commPortAsLong[0] = 0;
 
     master_main();
+}
+
+/* Remplit la table de lignes du frame buffer de dessin */
+static void initLineTable(void) {
+    volatile uint16_t *table = (volatile uint16_t *)HW_FB;
+    for (int y = 0; y < screenHeight; y++)
+        table[y] = (uint16_t)((512 + y * SCREEN_WIDTH) / 2);
 }
 
 /*
@@ -148,11 +172,6 @@ static void draw(const Scene *s, int firstLine) {
 }
 
 void master_main(void) {
-    /*
-     * TODO: passer peut-être aussi le lineLength (aka, FRAME_BUFFER_WIDTH)
-     * et le screenHeight
-     */
-    hw_video_init(asset_palette);
 
     Scene scene = {.scrollX = 0, .shipX = 40, .shipY = 96};
     uint16_t frame = 0;
@@ -164,19 +183,30 @@ void master_main(void) {
             frame = 1;
         }
 
-        updateSceneFromPad(&scene, commPortAsShort[4]);
+        updateSceneFromPad(&scene, commPortAsWord[4]);
 
         *CACHE_THROUGH(&sharedScene) = scene;
         barrier();
-        commPortAsShort[1] = frame;
+        commPortAsWord[1] = frame;
 
         draw(&scene, 0);
 
-        while (commPortAsShort[2] != frame) {
+        while (commPortAsWord[2] != frame) {
             ;
         }
 
-        hw_flip();
+        /*
+         * Une demande d'échange faite pendant le VBlank prend effet aussitôt.
+         * Si l'image a été dessinée en moins d'un VBlank, deux échanges auraient
+         * lieu dans le même : on attend donc la fin du VBlank, on demande
+         * l'échange (fait au VBlank suivant), puis on attend qu'il soit fait.
+         */
+        // waitForDisplay
+        while (*frameBufferControlRegister & 0x8000) {
+            ;
+        }
+
+        swapFrameBuffer();
     }
 }
 
@@ -185,7 +215,7 @@ void slave_main(void) {
 
     for (;;) {
         uint16_t frame;
-        while ((frame = commPortAsShort[1]) == last)
+        while ((frame = commPortAsWord[1]) == last)
             ;
         barrier();
         const Scene scene = *CACHE_THROUGH(&sharedScene);
@@ -193,7 +223,7 @@ void slave_main(void) {
         draw(&scene, 1);
 
         barrier();
-        commPortAsShort[2] = frame;
+        commPortAsWord[2] = frame;
         last = frame;
     }
 }
