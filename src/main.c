@@ -31,7 +31,10 @@
 /* Slave -> Master : dernière image finie */
 #define COMM_SLAVE_DONE 2
 
-/* Valeur réservée : aucune image publiée */
+/*
+ * L'image n°0 est une valeur réservée. Elle signifie qu'aucune image n'a été
+ * publiée.
+ */
 #define NO_IMAGE_YET 0
 
 /* Tout ce qu'il faut pour dessiner une image */
@@ -73,12 +76,12 @@ void start_master(void) {
     while ((*interruptMaskRegister & 0x8000u) == 0)
         ;
 
-    while (HW_COMM2_3 != S_OK)
+    while (commPortAsLong[1] != S_OK)
         ;
 
     init_screen_height();
     BARRIER();
-    HW_COMM0_1 = 0;
+    commPortAsLong[0] = 0;
 
     master_main();
 }
@@ -88,11 +91,11 @@ void start_master(void) {
  * of globals. The Master clears COMM0 only after BSS initialization.
  */
 void start_slave(void) {
-    while (HW_COMM0_1 == M_OK)
+    while (commPortAsLong[0] == M_OK)
         ;
 
     BARRIER();
-    HW_COMM2_3 = 0;
+    commPortAsLong[1] = 0;
 
     slave_main();
 }
@@ -159,19 +162,20 @@ void master_main(void) {
 
     for (;;) {
         frame++;
+        // On empêche le numéro d'image de prendre une valeur réservée
         if (frame == NO_IMAGE_YET) {
             frame = 1;
         }
 
-        updateSceneFromPad(&scene, COMM_PORT[4]);
+        updateSceneFromPad(&scene, commPortAsShort[4]);
 
         *CACHE_THROUGH(&sharedScene) = scene;
         BARRIER();
-        COMM_PORT[1] = frame;
+        commPortAsShort[1] = frame;
 
         draw(&scene, 0);
 
-        while (COMM_PORT[2] != frame) {
+        while (commPortAsShort[2] != frame) {
             ;
         }
         hw_flip();
@@ -183,7 +187,7 @@ void slave_main(void) {
 
     for (;;) {
         uint16_t frame;
-        while ((frame = COMM_PORT[COMM_FRAME]) == last)
+        while ((frame = commPortAsShort[COMM_FRAME]) == last)
             ;
         BARRIER();
         const Scene scene = *CACHE_THROUGH(&sharedScene);
@@ -191,7 +195,7 @@ void slave_main(void) {
         draw(&scene, 1);
 
         BARRIER();
-        COMM_PORT[COMM_SLAVE_DONE] = frame;
+        commPortAsShort[COMM_SLAVE_DONE] = frame;
         last = frame;
     }
 }

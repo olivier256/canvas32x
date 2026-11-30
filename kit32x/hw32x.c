@@ -5,6 +5,9 @@
 #include "hw32x.h"
 
 volatile uint16_t *const interruptMaskRegister = (volatile uint16_t *)0x20004000;
+volatile uint8_t *const commPortAsByte = (volatile uint8_t *)0x20004020;
+volatile uint16_t *const commPortAsShort = (volatile uint16_t *)0x20004020;
+volatile uint32_t *const commPortAsLong = (volatile uint32_t *)0x20004020;
 
 /* Remplit la table de lignes du frame buffer de dessin */
 static void initLineTable(void) {

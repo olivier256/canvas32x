@@ -30,11 +30,12 @@
 /* Interrupt Mask Register (IMR), FM in bit 15. */
 extern volatile uint16_t *const interruptMaskRegister;
 
-#define HW_VINT_CLEAR (*(volatile uint16_t *)0x20004016)
+/* COMM registers, indexed in units of the selected access width. */
+extern volatile uint8_t *const commPortAsByte;
+extern volatile uint16_t *const commPortAsShort;
+extern volatile uint32_t *const commPortAsLong;
 
-#define COMM_PORT ((volatile uint16_t *)0x20004020)
-#define HW_COMM0_1 (*(volatile uint32_t *)0x20004020)
-#define HW_COMM2_3 (*(volatile uint32_t *)0x20004024)
+#define HW_VINT_CLEAR (*(volatile uint16_t *)0x20004016)
 
 /* ---- VDP 32X -------------------------------------------------------- */
 
