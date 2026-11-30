@@ -3,3 +3,4 @@ build/
 .DS_Store
 kit32x/.DS_Store
 canvas32x.code-workspace
+out_canvas32x/

@@ -74,9 +74,9 @@ void start_master(void) {
     }
 
     const uint16_t mode = *bitmapModeRegister; // Une seule lecture
-    const int pal = (mode & 0x8000) != 0;
+    const int isPal = (mode & 0x8000) == 0;
     const int pal240 = (mode & 0x0040) != 0;
-    screenHeight = (pal && pal240) ? 240 : 224;
+    screenHeight = (isPal && pal240) ? 240 : 224;
 
     *bitmapModeRegister = (*bitmapModeRegister & 0xFFFC) | 0; // Set Blank mode
 

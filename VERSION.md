@@ -38,3 +38,16 @@ Corrections trouvées en construisant les outils sur un Mac Apple Silicon.
   appelés par leur chemin complet. Le make de macOS (3.81) lance les
   commandes simples sans tenir compte du `PATH` modifié dans le Makefile :
   `sh-elf-gcc` restait introuvable.
+
+## 0.3 : première initialisation 68000 en C
+
+- `kit32x/genesis.c` prend en charge une première partie du démarrage
+  Mega Drive : configuration du Z80 et du VDP, puis synchronisation avec
+  les SH2 via COMM0 et le bit FM.
+- `kit32x/build-cross.sh` construit maintenant aussi `m68k-elf-gcc`, sans
+  bibliothèque C ; le Makefile compile ce fichier avec `-m68000 -mpcrel`
+  et le lie à l'image 68000.
+- `md68k.s` conserve les vecteurs, les en-têtes ROM, l'ICD et le code de
+  transition. La boucle VBlank/manette et `read_pad` restent en assembleur.
+- L'image 68000 liée est vérifiée puis complétée à 64 Ko avant l'image SH2,
+  qui commence toujours à l'offset `0x10000` dans la ROM.

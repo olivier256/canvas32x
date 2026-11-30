@@ -36,6 +36,8 @@ make clean
 Options : `TITLE="MON JEU"` (nom dans l'en-tête), `ROM_SIZE=524288`,
 `EXTRA_CFLAGS=...`, `CROSS=` (dossier des outils, `~/opt/cross/bin` par
 défaut ; sinon ceux du `PATH`). Le Makefile marche avec le `make` de macOS (3.81).
+Les versions des outils et les difficultés rencontrées lors de leur
+construction sont consignées dans [DEVELOPMENT.md](./DEVELOPMENT.md).
 
 ## Organisation
 
@@ -50,11 +52,12 @@ assets/            images BMP 8 bits + assets.txt, convertis par make
 kit32x/            identique d'un projet à l'autre
   sh2_start.S      démarrage des SH2 (vecteurs, initialisation CPU, BSS)
   sh2.ld           carte mémoire SH2 (tout en SDRAM, 224 Ko)
-  md68k.s          côté 68000 : démarrage 32X, manette → COMM4
-  hw32x.h/.c       registres, frame buffer, palette, échange, COMM
+  md68k.s          côté 68000 : vecteurs, en-têtes, ICD, boucle VBlank/manette
+  genesis.c        initialisation Mega Drive et synchronisation 32X en C 68000
+  hw32x.h          registres, frame buffer, palette, échange, COMM
   assets_types.h   types produits par img2c (Tileset, Tilemap, Sprite)
   img2c.c          conversion des images (outil hôte, compilé par make)
-  build-cross.sh   construit sh-elf-gcc et m68k-elf binutils
+  build-cross.sh   construit les outils SH2 et 68000
   test/            banc BlastEm 1.0.0 instrumenté, en headless
 icd_mars.bin       non versionné (code Sega)
 ```
@@ -73,12 +76,12 @@ il faut `start_master()`, `start_slave()`, `master_main()` et
 `slave_main()`, qui ne reviennent jamais, ainsi que `assets/assets.txt`.
 `kit32x/` et le `Makefile` restent tels quels.
 
-## C et assembleur
+## C et assembleur SH2
 
-Une fonction déclarée dans un `.h` peut être écrite en C (`.c`) ou en
-assembleur (`.S`, avec un S majuscule : il passe par le préprocesseur) :
-le Makefile compile tous les `.c` et `.S` de `src/`, l'éditeur de liens
-relie les appels. Règles :
+Pour le code SH2 de `src/`, une fonction déclarée dans un `.h` peut être
+écrite en C (`.c`) ou en assembleur (`.S`, avec un S majuscule : il passe
+par le préprocesseur). Le Makefile compile automatiquement tous les `.c`
+et `.S` de `src/`, puis l'éditeur de liens relie les appels. Règles :
 
 - une seule définition par fonction : pour garder la version C comme
   référence, l'entourer de `#ifndef MA_FONCTION_ASM` (ou la sortir de
@@ -91,6 +94,16 @@ relie les appels. Règles :
   routine en appelle une autre ;
 - instructions SH2 seulement (`-Wa,--isa=sh2` les vérifie).
 
+## C 68000
+
+`kit32x/genesis.c` est compilé séparément pour le 68000, sans bibliothèque C,
+avec `-m68000 -mpcrel`. Après l'ICD, la cartouche est visible à l'adresse
+`0x880000` : le code C doit donc garder ses références internes relatives au
+PC. `md68k.s` conserve les vecteurs, en-têtes, l'ICD et le trampoline, ainsi
+que la boucle VBlank/manette et la routine `read_pad`. `start_genesis()` en C
+configure le Z80 et le VDP Mega Drive, puis effectue la synchronisation avec
+les SH2.
+
 ## Ce que fournit le kit
 
 - **Démarrage** : l'initialisation 32X copie l'image SH2 (ROM 10000h) en
@@ -98,13 +111,16 @@ relie les appels. Règles :
   la BSS avant d'appeler `start_master()`. Celui-ci synchronise les CPU
   et appelle `master_main()` ; `start_slave()` attend la libération par le
   Master avant d'appeler `slave_main()`. Pas d'interruptions.
-- **COMM4** : la manette (octet SACBRLDU, 1 = appuyé, `HW_PAD_*`), écrite
-  par le 68000 à chaque image ; `hw_pad()` la lit. COMM1 à COMM7 sont
-  libres pour le jeu.
-- **Vidéo** : `hw_video_init(palette)` (tables de lignes 320 x 224,
-  palette, mode Packed Pixel), `hw_flip()` (échange au VBlank, au plus une
-  fois par image), `hw_fb16(x, y)` et `hw_fb16_overwrite(x, y)`.
-- **Mémoire partagée entre SH2** : `HW_UNCACHED(&x)` et `HW_BARRIER()`.
+- **COMM** : COMM0 sert à la synchronisation initiale, COMM1 et COMM2 à
+  l'échange du numéro d'image entre les SH2, et COMM4 transporte la manette
+  (octet SACBRLDU, 1 = appuyé, `HW_PAD_*`), écrite par le 68000 à chaque
+  image et lue par le SH2 via `commPortAsWord[4]`. Les autres registres
+  restent disponibles dans la démo.
+- **Vidéo** : mode Packed Pixel, affichage de 320 x 224 lignes (240 en PAL
+  si le mode 240 lignes est actif). `hw32x.h` expose la palette et les vues
+  du frame buffer ; `swapFrameBuffer()` demande l'échange et attend son
+  acquittement.
+- **Mémoire partagée entre SH2** : `CACHE_THROUGH(&x)` et `barrier()`.
 - **Images** (`assets/assets.txt`) : `plane nom fichier.bmp` (découpé en
   tiles 16 x 16 dédupliquées, dimensions en tiles puissances de 2) et
   `sprite nom fichier.bmp`. make produit `build/assets.h` : variables
@@ -121,7 +137,8 @@ relie les appels. Règles :
 - Un échange de frame buffer n'a lieu qu'au VBlank : ne jamais le supposer
   immédiat, même à l'initialisation.
 - Une donnée écrite par un SH2 et lue par l'autre passe par
-  `HW_UNCACHED()` ; le signal qui l'annonce (COMM) est écrit après.
+  `CACHE_THROUGH()` ; le signal qui l'annonce (COMM) est écrit après
+  `barrier()`.
 - Image SH2 + BSS : 224 Ko au plus (l'éditeur de liens s'arrête sinon).
 
 ## Tester sans console (banc BlastEm headless)
@@ -131,12 +148,24 @@ kit32x/test/setup_blastem.sh ~/emu      # Linux : BlastEm 1.0.0 instrumenté
 make test                               # 300 trames, résultats dans build/test
 ```
 
+Sur Apple Silicon, préciser le chemin du BlastEm x86_64 instrumenté validé
+pour les tests 32X :
+
+```sh
+BLASTEM=/chemin/vers/blastem-x86_64-instrumente make test
+```
+
+Le montage BlastEm, ses limites et les résultats de référence sont décrits
+dans [DEVELOPMENT.md](./DEVELOPMENT.md).
+
 `run_rom.sh` donne les images/s et la ligne où le Master demande
 l'échange (fin du dessin). BlastEm compte chaque trame deux fois en
 headless (le script compense) et n'émule pas la FIFO du frame buffer : ses
 mesures de vitesse sont un minimum, seule la console donne la vraie
-vitesse. Dans les captures, la dernière ligne (223) montre déjà l'image
-suivante : c'est l'instant de la capture, pas un défaut du dessin.
+vitesse. Le test headless confirme l'exécution des SH2 et les échanges de
+frame buffer, mais ne valide pas à lui seul l'image composite 32X affichée.
+Dans les captures, la dernière ligne (223) montre déjà l'image suivante :
+c'est l'instant de la capture, pas un défaut du dessin.
 
 ## Travailler avec Claude
 

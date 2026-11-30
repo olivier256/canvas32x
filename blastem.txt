@@ -1,0 +1,8 @@
+blastem
+
+x86_64 : Documents/sega/blastem-osx-1.0.0/blastem 
+
+ARM64 : "$(brew --prefix blastem)/bin/blastem"
+
+x86_64 instrumenté : /tmp/blastem-x86-instrumented/blastem
+

@@ -34,6 +34,7 @@ SECTIONS {
   __image_end = .;
 
   .bss (NOLOAD) : {
+    . = ALIGN(4);
     __bss_start = .;
     *(.bss .bss.*) *(COMMON)
     . = ALIGN(4);

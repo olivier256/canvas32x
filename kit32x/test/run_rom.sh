@@ -7,8 +7,8 @@
 #   SORTIE     : répertoire des résultats (défaut : out_<nom de la ROM>)
 #   N          : une capture PPM toutes les N trames réelles (défaut : 60,
 #                0 = aucune)
-# Il faut les BIOS 32X dans le répertoire BIOS (défaut : ~/bios) :
-#   32X_G_BIOS.bin, 32X_M_BIOS.bin, 32X_S_BIOS.bin
+# Il faut les BIOS 32X dans le répertoire BIOS (défaut : racine du projet) :
+#   32X_G_BIOS.BIN, 32X_M_BIOS.BIN, 32X_S_BIOS.BIN
 # Résultats dans SORTIE : frame_XXXXX.ppm, fs.log (VBlanks, échanges FS),
 # sh2_state.txt (PC des SH2, COMM, FBCR à la fin), puis un résumé.
 #
@@ -18,8 +18,34 @@
 # =========================================================================
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
-BLASTEM=${BLASTEM:-$HOME/emu/blastem-v1.0.0/blastem}
-BIOS=${BIOS:-$HOME/bios}
+PROJECT_ROOT=$(cd "$HERE/../.." && pwd)
+BLASTEM=${BLASTEM:-$HOME/emu/instrumented/blastem-v1.0.0/blastem}
+BIOS=${BIOS:-$PROJECT_ROOT}
+
+if [ "$#" -lt 2 ]; then
+  echo "Usage : $0 ROM TRAMES [SORTIE] [CAPTURE_TOUTES_LES_N]" >&2
+  exit 2
+fi
+
+if [ ! -f "$1" ]; then
+  echo "ROM introuvable : $1" >&2
+  exit 1
+fi
+if [ ! -x "$BLASTEM" ]; then
+  echo "BlastEm instrumenté introuvable ou non exécutable : $BLASTEM" >&2
+  exit 1
+fi
+if [ ! -d "$BIOS" ]; then
+  echo "Répertoire BIOS introuvable : $BIOS" >&2
+  exit 1
+fi
+for bios_file in 32X_G_BIOS.BIN 32X_M_BIOS.BIN 32X_S_BIOS.BIN; do
+  if [ ! -f "$BIOS/$bios_file" ]; then
+    echo "BIOS manquant : $BIOS/$bios_file" >&2
+    exit 1
+  fi
+done
+
 ROM=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 FRAMES=$2
 OUT=${3:-out_$(basename "$1" .32x)}
