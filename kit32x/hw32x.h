@@ -4,41 +4,71 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define SCREEN_WIDTH 320
-extern uint8_t screenHeight;
+/**
+ * `barrier()` est une barrière du compilateur : elle interdit à `gcc` de
+ * réordonner les accès mémoire de part et d'autre.
+ * @see https://docs.kernel.org/core-api/wrappers/memory-barriers.html
+ */
+#define barrier() __asm__ volatile("" ::: "memory")
+
+/* ----- Hardware ---------------------------------------------------------- */
+#define CACHE_THROUGH(p) ((__typeof__(p))((uintptr_t)(p) | 0x20000000u))
 
 /**
  * @brief Indicates whether the current SH2 is the Master CPU. Set by `sh2_start.S`
- * @return true if the current CPU is the Master CPU, false otherwise.
+ * @return `true` if the current CPU is the Master CPU, `false` otherwise.
  */
 bool isMaster(void);
+
+#define SCREEN_WIDTH 320
+
+/* ---- Système ------------------------------------------------------------ */
 
 /*
  * `FM - - - - - ADEN CART   HEN - - - V H CMD PWM`
  */
-extern volatile uint16_t *const interruptMaskRegister;
+static volatile uint16_t *const interruptMaskRegister = (volatile uint16_t *)0x20004000;
 
 /* Comm Port seen as a 16 byte array */
-extern volatile uint8_t *const commPortAsByte;
+static volatile uint8_t *const commPortAsByte = (volatile uint8_t *)0x20004020;
 /* Comm Port seen as a 8 16-bits words array */
-extern volatile uint16_t *const commPortAsWord;
+static volatile uint16_t *const commPortAsWord = (volatile uint16_t *)0x20004020;
 /* Comm Port seen as a 4 32-bits long words array */
-extern volatile uint32_t *const commPortAsLong;
+static volatile uint32_t *const commPortAsLong = (volatile uint32_t *)0x20004020;
 
 /*
  * `PAL - - - - - - -   PRI 240 - - - - M1 M0`
  */
-extern volatile uint16_t *const bitmapModeRegister;
+static volatile uint16_t *const bitmapModeRegister = (volatile uint16_t *)0x20004100;
 
 /*
  * `VBLK HBLK PEN - - - - -   - - - - - - FEN FS`
  */
-extern volatile uint16_t *const frameBufferControlRegister;
-extern volatile uint16_t *const palette;
+static volatile uint16_t *const frameBufferControlRegister = (volatile uint16_t *)0x2000410A;
+static volatile uint16_t *const palette = (volatile uint16_t *)0x20004200;
 
 /* ---- Frame buffer --------------------------------------------------- */
 
-void swapFrameBuffer(void);
+/*
+ * Swapping the Frame Buffer is allowed during V Blank (VBLK = 1) or
+ * when in the blank mode. However, writing the FS bit is always allowed,
+ * and when written during display, swapping is done at the next V Blank.
+ * With respect to read, the value, which indicates DRAM during display
+ * until the next V Blank, is returned.
+ * When having swapped the Frame Buffer, be sure to access the Frame
+ * Buffer after confirming that VBLK = 1 or FS bit has changed.
+ */
+static inline void swapFrameBuffer(void) {
+    const uint16_t newFS = (uint16_t)((*frameBufferControlRegister ^ 1) & 1);
+
+    // Toggle FS, resets FEN (ie, Frame Buffer access approved)
+    *frameBufferControlRegister = newFS;
+
+    // Wait for newFS to be acknowledged
+    while ((*frameBufferControlRegister & 1) != newFS) {
+        ;
+    }
+}
 
 /* Le frame buffer de dessin commence par la table de lignes : un mot par
      ligne, l'adresse (en mots) de ses pixels. hw_video_init() la remplit
@@ -46,14 +76,18 @@ void swapFrameBuffer(void);
      à partir de LINE_TABLE_OFFSET (en octets). */
 #define LINE_TABLE_OFFSET 512
 
-extern volatile uint8_t *const frameBufferAsByte;
-extern volatile uint16_t *const frameBufferAsWord;
+static volatile uint8_t *const frameBufferAsByte = (volatile uint8_t *)0x24000000;
+static volatile uint16_t *const frameBufferAsWord = (volatile uint16_t *)0x24000000;
+static volatile uint8_t *const overwriteAsByte = (volatile uint8_t *)0x24020000;
+static volatile uint16_t *const overwriteAsWord = (volatile uint16_t *)0x24020000;
 
-extern volatile uint8_t *const overwriteAsByte;
-extern volatile uint16_t *const overwriteAsWord;
-
-/* Position du pixel (x, y) en octets depuis le début du frame buffer */
-uint32_t getPixelAddr(uint16_t frameBufferWidth, int x, int y);
+// `inline` pour éviter d'avoir un "defined but not used" à la compilation
+/**
+ * @return l'adresse du pixel (x, y) en octets.
+ */
+static inline uint32_t getPixelAddr(uint16_t frameBufferWidth, int x, int y) {
+    return (uint32_t)(LINE_TABLE_OFFSET + y * frameBufferWidth + x);
+}
 
 /* ---- Manette ---------------------------------------------------------
      Lue par le 68000 (md68k.s) à chaque VBlank Mega Drive, 1 = appuyé. */
@@ -66,15 +100,6 @@ uint32_t getPixelAddr(uint16_t frameBufferWidth, int x, int y);
 #define HW_PAD_C 0x20
 #define HW_PAD_A 0x40
 #define HW_PAD_START 0x80
-
-#define CACHE_THROUGH(p) ((__typeof__(p))((uintptr_t)(p) | 0x20000000u))
-
-/*
- * `barrier()` est une barrière du compilateur : elle interdit à `gcc` de
- * réordonner les accès mémoire de part et d'autre.
- * @see https://docs.kernel.org/core-api/wrappers/memory-barriers.html
- */
-#define barrier() __asm__ volatile("" ::: "memory")
 
 /* ---- Fonctions (hw32x.c) ---------------------------------------------- */
 

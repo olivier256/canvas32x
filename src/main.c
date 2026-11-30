@@ -54,9 +54,8 @@ void master_main(void);
 void slave_main(void);
 
 void initLineTable(void) {
-    volatile uint16_t *table = frameBufferAsWord;
     for (int y = 0; y < screenHeight; y++)
-        table[y] = (uint16_t)((512 + y * frameBufferWidth) / 2);
+        frameBufferAsWord[y] = (uint16_t)((512 + y * frameBufferWidth) / 2);
 }
 
 /*
@@ -77,11 +76,7 @@ void start_master(void) {
     const uint16_t mode = *bitmapModeRegister; // Une seule lecture
     const int pal = (mode & 0x8000) != 0;
     const int pal240 = (mode & 0x0040) != 0;
-    if (pal && pal240) {
-        screenHeight = 240;
-    } else {
-        screenHeight = 224;
-    }
+    screenHeight = (pal && pal240) ? 240 : 224;
 
     *bitmapModeRegister = (*bitmapModeRegister & 0xFFFC) | 0; // Set Blank mode
 
@@ -171,7 +166,7 @@ static void draw(const Scene *s, int firstLine) {
     for (int y = lines.firstLine; y < screenHeight; y += lines.lineStep)
         plane_draw_line(frameBufferWidth, y, &asset_fond, &asset_tiles, s->scrollX, y + 32);
 
-    sprite_draw(frameBufferWidth, &lines, &asset_vaisseau, s->shipX, s->shipY);
+    sprite_draw(frameBufferWidth, screenHeight, &lines, &asset_vaisseau, s->shipX, s->shipY);
 }
 
 void master_main(void) {

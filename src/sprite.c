@@ -28,7 +28,8 @@ static void copyRow(uint32_t offset, const uint8_t *src, int n) {
         *(volatile uint8_t *)dst = *src;
 }
 
-void sprite_draw(uint16_t frameBufferWidth, const Lines *lines, const Sprite *sprite, int x, int y) {
+void sprite_draw(uint16_t frameBufferWidth, uint8_t screenHeight, const Lines *lines, const Sprite *sprite, int x,
+                 int y) {
     /* Partie visible, en coordonnées du sprite */
     const int colMin = x < 0 ? -x : 0;
     int colMax = sprite->width;
