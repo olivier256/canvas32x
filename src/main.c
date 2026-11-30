@@ -25,19 +25,12 @@
 #include "plane.h"
 #include "sprite.h"
 
-/* Registres COMM utilisés (COMM4 : manette, réservé par le kit) */
-/* Master -> Slave : image à dessiner (1, 2...) */
-#define COMM_FRAME 1
-/* Slave -> Master : dernière image finie */
-#define COMM_SLAVE_DONE 2
-
 /*
- * L'image n°0 est une valeur réservée. Elle signifie qu'aucune image n'a été
- * publiée.
+ * L'image n°0 est une valeur réservée.
+ * Elle signifie qu'aucune image n'a été publiée.
  */
 #define NO_IMAGE_YET 0
 
-/* Tout ce qu'il faut pour dessiner une image */
 typedef struct {
     int16_t scrollX;
     int16_t shipX, shipY;
@@ -81,7 +74,9 @@ void start_master(void) {
         ;
 
     init_screen_height();
-    BARRIER();
+
+    barrier();
+
     commPortAsLong[0] = 0;
 
     master_main();
@@ -92,11 +87,11 @@ void start_master(void) {
  * of globals. The Master clears COMM0 only after BSS initialization.
  */
 void start_slave(void) {
-    // waitForMasterReady
+    // waitForMasterStarted
     while (commPortAsLong[0] == M_OK)
         ;
 
-    BARRIER();
+    barrier();
     commPortAsLong[1] = 0;
 
     slave_main();
@@ -171,7 +166,7 @@ void master_main(void) {
         updateSceneFromPad(&scene, commPortAsShort[4]);
 
         *CACHE_THROUGH(&sharedScene) = scene;
-        BARRIER();
+        barrier();
         commPortAsShort[1] = frame;
 
         draw(&scene, 0);
@@ -179,6 +174,7 @@ void master_main(void) {
         while (commPortAsShort[2] != frame) {
             ;
         }
+
         hw_flip();
     }
 }
@@ -188,15 +184,15 @@ void slave_main(void) {
 
     for (;;) {
         uint16_t frame;
-        while ((frame = commPortAsShort[COMM_FRAME]) == last)
+        while ((frame = commPortAsShort[1]) == last)
             ;
-        BARRIER();
+        barrier();
         const Scene scene = *CACHE_THROUGH(&sharedScene);
 
         draw(&scene, 1);
 
-        BARRIER();
-        commPortAsShort[COMM_SLAVE_DONE] = frame;
+        barrier();
+        commPortAsShort[2] = frame;
         last = frame;
     }
 }

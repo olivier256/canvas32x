@@ -100,11 +100,11 @@ static inline volatile uint16_t *hw_fb16_overwrite(int x, int y) {
 #define CACHE_THROUGH(p) ((__typeof__(p))((uintptr_t)(p) | 0x20000000u))
 
 /*
- * BARRIER() est une barrière du compilateur : elle interdit à `gcc` de
+ * `barrier()` est une barrière du compilateur : elle interdit à `gcc` de
  * réordonner les accès mémoire de part et d'autre.
  * @see https://docs.kernel.org/core-api/wrappers/memory-barriers.html
  */
-#define BARRIER() __asm__ volatile("" ::: "memory")
+#define barrier() __asm__ volatile("" ::: "memory")
 
 /* ---- Fonctions (hw32x.c) ---------------------------------------------- */
 
