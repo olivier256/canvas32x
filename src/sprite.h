@@ -13,12 +13,12 @@
    ========================================================================= */
 
 typedef struct {
-  int firstLine;
-  int lineStep;
+    int firstLine;
+    int lineStep;
 } Lines;
 
 /* (x, y) : coin haut-gauche, en pixels d'écran ; le sprite peut déborder
    ou être entièrement hors de l'écran. */
-void sprite_draw(const Lines *lines, const Sprite *sprite, int x, int y);
+void sprite_draw(uint16_t frameBufferWidth, const Lines *lines, const Sprite *sprite, int x, int y);
 
 #endif

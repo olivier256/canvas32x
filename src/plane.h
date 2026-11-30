@@ -13,7 +13,7 @@
 /* Dessine la ligne d'écran y : la ligne worldY du plan, à partir de sa
    colonne scrollX. worldY et scrollX peuvent être quelconques (négatifs,
    ou plus grands que le plan) : ils sont ramenés dans le plan. */
-void plane_draw_line(int y, const Tilemap *map, const Tileset *tiles,
-                     int scrollX, int worldY);
+void plane_draw_line(uint16_t frameBufferWidth, int y, const Tilemap *map, const Tileset *tiles, int scrollX,
+                     int worldY);
 
 #endif

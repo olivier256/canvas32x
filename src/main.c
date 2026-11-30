@@ -24,6 +24,10 @@ image suivante				attend COMM_FRAME = n +     1
 #include "plane.h"
 #include "sprite.h"
 
+const uint16_t frameBufferWidth = 512;
+/* 224 or 240 lines; initialized by `start_master()`. */
+uint8_t screenHeight = 224;
+
 /*
  * L'image n°0 est une valeur réservée.
  * Elle signifie qu'aucune image n'a été publiée.
@@ -43,29 +47,33 @@ typedef struct {
  */
 static Scene sharedScene;
 
-/* 224 or 240 lines; initialized by start_master() before releasing the Slave. */
-uint8_t screenHeight = 224;
-
 #define M_OK 0x4D5F4F4Bu
 #define S_OK 0x535F4F4Bu
 
 void master_main(void);
 void slave_main(void);
 
-static void initLineTable(void);
+/* Remplit la table de lignes du frame buffer de dessin */
+static void initLineTable(void) {
+    volatile uint16_t *table = (volatile uint16_t *)HW_FB;
+    for (int y = 0; y < screenHeight; y++)
+        table[y] = (uint16_t)((512 + y * frameBufferWidth) / 2);
+}
+
 /*
  * Called by sh2_start.S after the Master has cleared the shared BSS.
  * COMM0 is cleared only after all initialization, releasing both the
  * Slave and the 68000.
  */
 void start_master(void) {
-    // waitForFMSet. Set by md68k.s
-    while ((*interruptMaskRegister & 0x8000u) == 0)
-        ;
 
-    // waitForSlaveReady
-    while (commPortAsLong[1] != S_OK)
-        ;
+    while ((*interruptMaskRegister & 0x8000u) == 0) {
+        // waitForFMSet. Set by md68k.s
+    }
+
+    while (commPortAsLong[1] != S_OK) {
+        // waitForSlaveReady
+    }
 
     const uint16_t mode = *bitmapModeRegister; // Une seule lecture
     const int pal = (mode & 0x8000) != 0;
@@ -100,21 +108,10 @@ void start_master(void) {
     master_main();
 }
 
-/* Remplit la table de lignes du frame buffer de dessin */
-static void initLineTable(void) {
-    volatile uint16_t *table = (volatile uint16_t *)HW_FB;
-    for (int y = 0; y < screenHeight; y++)
-        table[y] = (uint16_t)((512 + y * SCREEN_WIDTH) / 2);
-}
-
-/*
- * Called before the Master clears BSS, so this wait must remain independent
- * of globals. The Master clears COMM0 only after BSS initialization.
- */
 void start_slave(void) {
-    // waitForMasterStarted
-    while (commPortAsLong[0] == M_OK)
-        ;
+    while (commPortAsLong[0] == M_OK) {
+        // waitForMasterStarted
+    }
 
     barrier();
     commPortAsLong[1] = 0;
@@ -139,24 +136,32 @@ static int scrollStep(unsigned pad) {
 static void updateSceneFromPad(Scene *s, unsigned pad) {
     const int speed = (pad & HW_PAD_C) ? 4 : 1;
 
-    if (pad & HW_PAD_RIGHT)
+    if (pad & HW_PAD_RIGHT) {
         s->shipX += speed;
-    if (pad & HW_PAD_LEFT)
+    }
+    if (pad & HW_PAD_LEFT) {
         s->shipX -= speed;
-    if (pad & HW_PAD_DOWN)
+    }
+    if (pad & HW_PAD_DOWN) {
         s->shipY += speed;
-    if (pad & HW_PAD_UP)
+    }
+    if (pad & HW_PAD_UP) {
         s->shipY -= speed;
+    }
 
     /* le vaisseau reste dans l'écran */
-    if (s->shipX < 0)
+    if (s->shipX < 0) {
         s->shipX = 0;
-    if (s->shipX > SCREEN_WIDTH - asset_vaisseau.width)
+    }
+    if (s->shipX > SCREEN_WIDTH - asset_vaisseau.width) {
         s->shipX = SCREEN_WIDTH - asset_vaisseau.width;
-    if (s->shipY < 0)
+    }
+    if (s->shipY < 0) {
         s->shipY = 0;
-    if (s->shipY > screenHeight - asset_vaisseau.height)
+    }
+    if (s->shipY > screenHeight - asset_vaisseau.height) {
         s->shipY = screenHeight - asset_vaisseau.height;
+    }
 
     s->scrollX += scrollStep(pad);
 }
@@ -164,16 +169,15 @@ static void updateSceneFromPad(Scene *s, unsigned pad) {
 static void draw(const Scene *s, int firstLine) {
     const Lines lines = {.firstLine = firstLine, .lineStep = 2};
 
-    /* Le plan fait 256 lignes ; on en montre les 224 du bas */
     for (int y = lines.firstLine; y < screenHeight; y += lines.lineStep)
-        plane_draw_line(y, &asset_fond, &asset_tiles, s->scrollX, y + 32);
+        plane_draw_line(frameBufferWidth, y, &asset_fond, &asset_tiles, s->scrollX, y + 32);
 
-    sprite_draw(&lines, &asset_vaisseau, s->shipX, s->shipY);
+    sprite_draw(frameBufferWidth, &lines, &asset_vaisseau, s->shipX, s->shipY);
 }
 
 void master_main(void) {
 
-    Scene scene = {.scrollX = 0, .shipX = 40, .shipY = 96};
+    Scene localScene = {.scrollX = 0, .shipX = 40, .shipY = 96};
     uint16_t frame = 0;
 
     for (;;) {
@@ -183,13 +187,13 @@ void master_main(void) {
             frame = 1;
         }
 
-        updateSceneFromPad(&scene, commPortAsWord[4]);
+        updateSceneFromPad(&localScene, commPortAsWord[4]);
 
-        *CACHE_THROUGH(&sharedScene) = scene;
+        *CACHE_THROUGH(&sharedScene) = localScene;
         barrier();
         commPortAsWord[1] = frame;
 
-        draw(&scene, 0);
+        draw(&localScene, 0);
 
         while (commPortAsWord[2] != frame) {
             ;

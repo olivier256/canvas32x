@@ -25,6 +25,9 @@
 
 #include <stdint.h>
 
+#define SCREEN_WIDTH 320
+extern uint8_t screenHeight;
+
 /*
  * `FM - - - - - ADEN CART   HEN - - - V H CMD PWM`
  */
@@ -50,16 +53,13 @@ extern volatile uint16_t *const palette;
 
 /* ---- Frame buffer --------------------------------------------------- */
 
-#define SCREEN_WIDTH 320
-extern uint8_t screenHeight;
-
 void swapFrameBuffer(void);
 
 /* Le frame buffer de dessin commence par la table de lignes : un mot par
      ligne, l'adresse (en mots) de ses pixels. hw_video_init() la remplit
      pour une image de 320 x 224 en mode Packed Pixel, les lignes à la suite
-     à partir de HW_FB_LINES (en octets). */
-#define HW_FB_LINES 512
+     à partir de LINE_TABLE_OFFSET (en octets). */
+#define LINE_TABLE_OFFSET 512
 
 #define HW_FB ((volatile uint8_t *)0x24000000)
 extern volatile uint16_t *const frameBuffer;
@@ -68,17 +68,8 @@ extern volatile uint16_t *const frameBuffer;
 extern volatile uint16_t *const overwrite;
 
 /* Position du pixel (x, y) en octets depuis le début du frame buffer */
-static inline uint32_t hw_fb_offset(int x, int y) {
-    // TODO: on confond SCREEN_WIDTH et FRAME_BUFFER_WIDTH
-    return (uint32_t)(HW_FB_LINES + y * SCREEN_WIDTH + x);
-}
-
-/* Pointeurs sur le pixel (x, y), pour des écritures 16 bits (x pair) */
-static inline volatile uint16_t *hw_fb16(int x, int y) {
-    return (volatile uint16_t *)(HW_FB + hw_fb_offset(x, y));
-}
-static inline volatile uint16_t *hw_fb16_overwrite(int x, int y) {
-    return (volatile uint16_t *)(HW_FB_OVERWRITE + hw_fb_offset(x, y));
+static inline uint32_t getPixelAddr(uint16_t frameBufferWidth, int x, int y) {
+    return (uint32_t)(LINE_TABLE_OFFSET + y * frameBufferWidth + x);
 }
 
 /* ---- Manette ---------------------------------------------------------
