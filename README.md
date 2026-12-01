@@ -49,7 +49,7 @@ choisit pas le mode vidéo ni le cycle de rendu : ces décisions appartiennent
 au jeu, comme les méthodes abstraites d'une classe.
 
 Le jeu implémente `masterMain()` et `canvasDraw(firstLine, lineStep)` déclarés
-dans [`src/canvas.h`](./src/canvas.h). `start_slave()` appelle continuellement
+dans [`src/sh2/canvas.h`](./src/sh2/canvas.h). `start_slave()` appelle continuellement
 `canvasDraw(1, 2)` après la publication d'une nouvelle image. Le Master peut
 dessiner ses lignes, synchroniser les SH2 et échanger les frame buffers selon
 les besoins du jeu. `initLineTable(width, lines)` construit la table Packed
@@ -59,10 +59,10 @@ barrières mémoire.
 
 ## Jeu d'exemple
 
-[`src/example_game.c`](./src/example_game.c) et
-[`src/example_game.h`](./src/example_game.h) contiennent la boucle Master, la
+[`src/sh2/example_game.c`](./src/sh2/example_game.c) et
+[`src/sh2/example_game.h`](./src/sh2/example_game.h) contiennent la boucle Master, la
 logique du vaisseau et sa structure `Scene`, séparées du canvas.
-[`src/genesis.c`](./src/genesis.c) fournit l'entrée 68000 de l'exemple :
+[`src/m68k/genesis.c`](./src/m68k/genesis.c) fournit l'entrée 68000 de l'exemple :
 initialisation du VDP et transmission des deux manettes. La croix
 directionnelle déplace le vaisseau; C accélère son déplacement, A arrête le
 défilement du fond et B l'inverse.
@@ -77,21 +77,15 @@ sont décrites dans `assets/assets.txt` et converties à la compilation.
 
 ```
 Makefile           make → <nom du dossier>.32x
-src/               canvas SH2, application d'exemple et moteurs de rendu
-  canvas.c/.h      synchronisation et primitives du canvas
-  example_game.c/.h boucle Master, logique et rendu du vaisseau
-  genesis.c        point d'entrée de l'exemple pour le 68000
-  plane.c/.h       moteur d'exemple : lignes de plan de tiles 16x16
-  sprite.c/.h      moteur d'exemple : sprites, index 0 transparent
+src/
+  sh2/             canvas, application d'exemple et moteurs de rendu SH2
+  m68k/            point d'entrée de l'exemple pour le 68000
 assets/            images BMP 8 bits + assets.txt, convertis par make
 kit32x/            identique d'un projet à l'autre
-  sh2_start.S      démarrage des SH2 (vecteurs, initialisation CPU, BSS)
-  sh2.ld           carte mémoire SH2 (tout en SDRAM, 224 Ko)
-  md68k.s          côté 68000 : vecteurs, en-têtes, ICD, boucle VBlank/manette
-  genesis.c        synchronisation 32X en C 68000
-  hw32x.h          registres, frame buffer, palette, échange, COMM
-  assets_types.h   types produits par img2c (Tileset, Tilemap, Sprite)
-  img2c.c          conversion des images (outil hôte, compilé par make)
+  sh2/             crt0.S, carte mémoire, fallback libc et hw32x.h
+  m68k/            crt0.s, synchronisation C et routines manette
+  assets_types.h   types produits par img2c
+  img2c.c          conversion des images (outil hôte)
   build-cross.sh   construit les outils SH2 et 68000
   test/            banc BlastEm 1.0.0 instrumenté, en headless
 icd_mars.bin       non versionné (code Sega)
@@ -106,27 +100,24 @@ make                                 # → monjeu.32x (le nom vient du dossier)
 ```
 
 `icd_mars.bin` est copié avec le reste (il n'est pas versionné, mais il
-est dans le dossier). Pour remplacer l'exemple, conserver `canvas.c/.h`,
-remplacer `example_game.c/.h` par une application qui fournit `masterMain()`
+est dans le dossier). Pour remplacer l'exemple, conserver le canvas sous
+`src/sh2/`, remplacer le jeu SH2 par une application qui fournit `masterMain()`
 et `canvasDraw()`, puis adapter `assets/`. Le jeu doit aussi fournir
-`genesis_main()` dans `src/genesis.c` pour son code 68000. Retirer aussi
-`plane.c/.h` ou
-`sprite.c/.h` s'ils ne sont pas utilisés. `kit32x/` et le `Makefile` restent
-tels quels.
+`genesis_main()` dans `src/m68k/` pour son code 68000. `kit32x/` et le
+`Makefile` restent tels quels.
 
 ## C et assembleur SH2
 
-Pour le code SH2 de `src/`, une fonction déclarée dans un `.h` peut être
+Pour le code SH2 de `src/sh2/`, une fonction déclarée dans un `.h` peut être
 écrite en C (`.c`) ou en assembleur (`.S`, avec un S majuscule : il passe
 par le préprocesseur). Le Makefile compile automatiquement les `.c` et `.S`
-SH2 de `src/` (`src/genesis.c` est réservé au 68000), puis l'éditeur de liens
-relie les appels. Règles :
+de `src/sh2/`, puis l'éditeur de liens relie les appels. Règles :
 
 - une seule définition par fonction : pour garder la version C comme
   référence, l'entourer de `#ifndef MA_FONCTION_ASM` (ou la sortir de
   `src/`) ;
 - en assembleur, le nom porte le `_` de gcc : `SYMBOL(nom)`, voir
-  `kit32x/sh2_start.S` ; `#include "assets_types.h"` donne la position
+  `kit32x/sh2/crt0.S` ; `#include "assets_types.h"` donne la position
   des champs des structures ;
 - convention d'appel de gcc : arguments dans R4 à R7 (la suite sur la
   pile), résultat dans R0, R8 à R14 rendus intacts, PR sauvegardé si la
@@ -135,13 +126,13 @@ relie les appels. Règles :
 
 ## C 68000
 
-`kit32x/genesis.c` et `src/genesis.c` sont compilés séparément pour le 68000,
-sans bibliothèque C, avec `-m68000 -mpcrel`. Après l'ICD, la cartouche est
-visible à l'adresse `0x880000` : le code C doit donc garder ses références
-internes relatives au PC. `md68k.s` conserve les vecteurs, en-têtes, l'ICD,
-le trampoline et les routines matérielles `init_pad()` et `read_pad(pad)`
-(0 pour P1, 1 pour P2). `start_genesis()` initialise les ports manette,
-effectue la synchronisation COMM0/FM avec les SH2, puis appelle le
+`kit32x/m68k/genesis.c` et les sources de `src/m68k/` sont compilés pour le
+68000, sans bibliothèque C, avec `-m68000 -mpcrel`. Après l'ICD, la cartouche
+est visible à l'adresse `0x880000` : le code C doit donc garder ses références
+internes relatives au PC. `kit32x/m68k/crt0.s` contient les vecteurs, en-têtes
+ROM, l'ICD et le trampoline; `kit32x/m68k/pad.s` fournit `init_pad()` et
+`read_pad(pad)` (0 pour P1, 1 pour P2). `start_genesis()` initialise les ports
+manette, effectue la synchronisation COMM0/FM avec les SH2, puis appelle le
 `genesis_main()` fourni par le jeu.
 
 ## Ce que fournit le kit

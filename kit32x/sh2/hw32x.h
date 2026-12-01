@@ -15,7 +15,7 @@
 #define CACHE_THROUGH(p) ((__typeof__(p))((uintptr_t)(p) | 0x20000000u))
 
 /**
- * @brief Indicates whether the current SH2 is the Master CPU. Set by `sh2_start.S`
+ * @brief Indicates whether the current SH2 is the Master CPU. Set by `crt0.S`
  * @return `true` if the current CPU is the Master CPU, `false` otherwise.
  */
 bool isMaster(void);
@@ -89,7 +89,7 @@ static inline uint32_t getPixelAddr(uint16_t frameBufferWidth, int x, int y) {
 }
 
 /* ---- Manette ---------------------------------------------------------
-     Lue par le 68000 (md68k.s) à chaque VBlank Mega Drive, 1 = appuyé. */
+     État transmis par le 68000, 1 = appuyé. */
 
 #define HW_PAD_UP 0x01
 #define HW_PAD_DOWN 0x02

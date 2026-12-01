@@ -12,7 +12,7 @@
 |   0003F0h  ICD : programme de démarrage et de sécurité 32X (Sega),
 |            1040 octets (icd_mars.bin, non fourni avec le kit)
 |   000800h  suite du programme 68000
-|   010000h  image SH2 (sh2.ld)
+|   010000h  image SH2 (sh2/sh2.ld)
 |
 | Après l'ICD, la cartouche n'est plus en 000000h mais en 880000h : tout
 | le code ci-dessous n'utilise que des branchements relatifs (bra, bsr,
@@ -26,13 +26,6 @@
 
         .equ    CART,       0x880000    | la cartouche, vue après l'ICD
 
-        .equ    CTRL1,      0xA10009
-        .equ    DATA1,      0xA10003
-        .equ    CTRL2,      0xA1000B
-        .equ    DATA2,      0xA10005
-        .equ    Z80_BUSREQ, 0xA11100
-        .equ    VDP_DATA,   0xC00000
-        .equ    VDP_CTRL,   0xC00004
 		.equ	MARS,		0x4D415253
 
         .text
@@ -114,48 +107,3 @@ exception_rte:
 init_32x:
         move.w  #0x2700, %sr           | Disable interrupts
         bsr.w   start_genesis          | Bootstrap C
-
-
-| ---- Fonctions ASM appelées depuis C ----------------------------------------
-
-| Manette 1 : TH (PD6) en sortie, les autres lignes en entrée
-.globl  init_pad
-init_pad:
-        move.w  #0x100, Z80_BUSREQ
-        move.b  #0x40, CTRL1
-        move.b  #0x40, DATA1            | TH haut au repos, manette 1
-        move.b  #0x40, CTRL2
-        move.b  #0x40, DATA2            | TH haut au repos, manette 2
-        move.w  #0, Z80_BUSREQ
-        rts
-
-
-| Lit une manette (3 boutons)
-| Entrée : d0.l = 0 pour P1, 1 pour P2
-| Sortie : d0.w = SACBRLDU, 1 = appuyé (HW_PAD_* de hw32x.h)
-.globl  read_pad
-read_pad:
-        move.l  4(%sp), %d0
-        lea     DATA1, %a0
-        tst.w   %d0
-        beq.s   1f
-        lea     DATA2, %a0
-1:
-        move.w  #0x100, Z80_BUSREQ
-        move.b  #0x40, (%a0)            | TH haut
-        nop
-        nop
-        move.b  (%a0), %d0              | ?1CBRLDU
-        move.b  #0x00, (%a0)            | TH bas
-        nop
-        nop
-        move.b  (%a0), %d1              | ?0SA00DU
-        move.b  #0x40, (%a0)            | TH haut au repos
-        move.w  #0, Z80_BUSREQ
-
-        andi.w  #0x3F, %d0              | 00CBRLDU
-        andi.w  #0x30, %d1              | 00SA0000
-        lsl.w   #2, %d1                 | SA000000
-        or.w    %d1, %d0                | SACBRLDU
-        not.b   %d0                     | 1 = appuyé
-        rts

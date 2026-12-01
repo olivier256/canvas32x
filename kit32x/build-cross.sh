@@ -105,7 +105,7 @@ echo "gcc sh-elf : ok"
 
 # ---- gcc m68k-elf -----------------------------------------------------------
 # Le 68000 reste sans bibliothèque C ni runtime ; le démarrage et le lien
-# sont assurés par md68k.s et le Makefile du projet.
+# sont assurés par m68k/crt0.s et le Makefile du projet.
 if [ ! -x "$PREFIX/bin/m68k-elf-gcc" ]; then
   rm -rf build-gcc-m68k
   mkdir build-gcc-m68k

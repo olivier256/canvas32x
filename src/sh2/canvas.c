@@ -30,7 +30,7 @@ static void slaveFrames(void) {
 
 void start_master(void) {
     while ((*interruptMaskRegister & 0x8000u) == 0) {
-        // Wait for FM to be set by md68k.s.
+        // Wait for FM to be set by start_genesis().
     }
 
     while (commPortAsLong[1] != S_OK) {

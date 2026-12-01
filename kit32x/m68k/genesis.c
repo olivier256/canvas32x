@@ -16,7 +16,7 @@ static volatile uint32_t *const commPortAsLong = (volatile uint32_t *)0x00A15120
 
 extern void init_pad(void);
 
-/* defined in src/genesis.c */
+/* Implemented by the game's 68000 code. */
 extern void genesis_main(void);
 
 void start_genesis(void) {

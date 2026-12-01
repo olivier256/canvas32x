@@ -33,14 +33,13 @@ La compétence « portage-32x » de mon compte décrit la même méthode.
 projet/
   Makefile         make → projet.32x (nom du dossier) ; make AUTOPAD=0x48 ;
                    make test ; options TITLE=, ROM_SIZE=, EXTRA_CFLAGS=, CROSS=
-  src/             le jeu en C pour les SH2 : start_master(),
-                   start_slave(), master_main(), slave_main() ; + .S optionnels
+  src/
+    sh2/           canvas et jeu SH2 en C ; assembleur .S optionnel
+    m68k/          code C et assembleur optionnel pour le 68000
   assets/          BMP 8 bits indexés + assets.txt (plane|sprite nom fichier)
   kit32x/          identique d'un projet à l'autre
-    sh2_start.S, sh2.ld   démarrage et carte mémoire SH2 (224 Ko en SDRAM)
-    md68k.s               68000 : démarrage 32X, manette → COMM4
-    hw32x.h, hw32x.c      registres, frame buffer, palette, hw_flip(),
-                          HW_UNCACHED(), memcpy/memset
+    sh2/                  crt0.S, carte mémoire, fallback libc, hw32x.h
+    m68k/                 crt0.s, synchronisation C, init_pad/read_pad
     assets_types.h        Tileset, Tilemap, Sprite (tiles 16 x 16)
     img2c.c               conversion des images (outil hôte, compilé par make)
     build-cross.sh        construit les compilateurs dans ~/opt/cross
