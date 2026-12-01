@@ -1,9 +1,9 @@
 | =========================================================================
 | kit32x : programme 68000 de la cartouche (GNU as, m68k).
 |
-| Rôle du 68000 : démarrer la 32X, donner le VDP 32X aux SH2, puis lire
-| la manette à chaque image et l'écrire dans COMM4 (HW_COMM_PAD de
-| hw32x.h). Le VDP Mega Drive reste libre (fond noir).
+| Rôle du 68000 : démarrer la 32X, donner le VDP 32X aux SH2, initialiser
+| les deux ports manette et appeler le genesis_main() du jeu après la
+| synchronisation. Les routines init_pad/read_pad sont disponibles au jeu.
 |
 | Carte de la ROM :
 |   000000h  vecteurs 68000, en-tête Mega Drive (100h)
@@ -28,6 +28,8 @@
 
         .equ    CTRL1,      0xA10009
         .equ    DATA1,      0xA10003
+        .equ    CTRL2,      0xA1000B
+        .equ    DATA2,      0xA10005
         .equ    Z80_BUSREQ, 0xA11100
         .equ    VDP_DATA,   0xC00000
         .equ    VDP_CTRL,   0xC00004
@@ -121,16 +123,24 @@ init_32x:
 init_pad:
         move.w  #0x100, Z80_BUSREQ
         move.b  #0x40, CTRL1
-        move.b  #0x40, DATA1            | TH haut au repos
+        move.b  #0x40, DATA1            | TH haut au repos, manette 1
+        move.b  #0x40, CTRL2
+        move.b  #0x40, DATA2            | TH haut au repos, manette 2
         move.w  #0, Z80_BUSREQ
         rts
 
 
-| Lit la manette 1 (3 boutons)
+| Lit une manette (3 boutons)
+| Entrée : d0.l = 0 pour P1, 1 pour P2
 | Sortie : d0.w = SACBRLDU, 1 = appuyé (HW_PAD_* de hw32x.h)
 .globl  read_pad
 read_pad:
+        move.l  4(%sp), %d0
         lea     DATA1, %a0
+        tst.w   %d0
+        beq.s   1f
+        lea     DATA2, %a0
+1:
         move.w  #0x100, Z80_BUSREQ
         move.b  #0x40, (%a0)            | TH haut
         nop

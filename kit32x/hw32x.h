@@ -71,9 +71,8 @@ static inline void swapFrameBuffer(void) {
 }
 
 /* Le frame buffer de dessin commence par la table de lignes : un mot par
-     ligne, l'adresse (en mots) de ses pixels. hw_video_init() la remplit
-     pour une image de 320 x 224 en mode Packed Pixel, les lignes à la suite
-     à partir de LINE_TABLE_OFFSET (en octets). */
+   ligne, l'adresse (en mots) de ses pixels. initLineTable() la remplit
+   d'après la largeur et le nombre de lignes choisis par le jeu. */
 #define LINE_TABLE_OFFSET 512
 
 static volatile uint8_t *const frameBufferAsByte = (volatile uint8_t *)0x24000000;

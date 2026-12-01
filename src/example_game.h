@@ -9,4 +9,7 @@ typedef struct {
     int16_t shipY;
 } Scene;
 
+extern const uint16_t canvasFrameBufferWidth;
+extern uint8_t canvasScreenHeight;
+
 #endif

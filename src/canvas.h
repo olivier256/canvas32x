@@ -3,19 +3,16 @@
 
 #include <stdint.h>
 
-extern const uint16_t canvasFrameBufferWidth;
-extern uint8_t canvasScreenHeight;
-
 void start_master(void);
 void start_slave(void);
 
-/* Called once by the Master before releasing the Slave. */
-void canvas_app_init(void);
+/* Initialize the Packed Pixel line table for the requested frame buffer. */
+void initLineTable(uint16_t frameBufferWidth, uint16_t lines);
 
-/* Called once per frame by the Master before publishing the frame number. */
-void canvas_app_update(uint16_t pad);
+/* Implemented by the game and called after the Master startup handshake. */
+void masterMain(void);
 
-/* Called on both SH2s: firstLine is 0 on Master, 1 on Slave; lineStep is 2. */
-void canvas_app_draw(int firstLine, int lineStep);
+/* Called by the canvas Slave loop to draw its assigned lines. */
+void canvasDraw(int firstLine, int lineStep);
 
 #endif
