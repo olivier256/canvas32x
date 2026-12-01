@@ -1,10 +1,20 @@
 #include <stdint.h>
 
-volatile uint16_t *const vdpControl = (volatile uint16_t *)0x00C00004UL;
-volatile uint32_t *const vdpControlLong = (volatile uint32_t *)0x00C00004UL;
-volatile uint16_t *const vdpData = (volatile uint16_t *)0x00C00000UL;
-volatile uint32_t *const comm0 = (volatile uint32_t *)0x00A15120UL;
-volatile uint8_t *const adapterControl = (volatile uint8_t *)0x00A15100UL;
+volatile uint16_t *const vdpControlAsWord = (volatile uint16_t *)0x00C00004;
+volatile uint32_t *const vdpControlAsLong = (volatile uint32_t *)0x00C00004;
+volatile uint16_t *const vdpData = (volatile uint16_t *)0x00C00000;
+
+/*
+ * `FM - - - - - - -   REN - - - - - RES ADEN`
+ */
+volatile uint16_t *const adapterControlRegister = (volatile uint16_t *)0x00A15100;
+
+/* Comm Port seen as a 16 byte array */
+static volatile uint8_t *const commPortAsByte = (volatile uint8_t *)0x00A15120;
+/* Comm Port seen as a 8 16-bits words array */
+static volatile uint16_t *const commPortAsWord = (volatile uint16_t *)0x00A15120;
+/* Comm Port seen as a 4 32-bits long words array */
+static volatile uint32_t *const commPortAsLong = (volatile uint32_t *)0x00A15120;
 
 extern void init_pad(void);
 extern uint16_t read_pad(void);
@@ -15,38 +25,38 @@ void start_genesis(void) {
 
     init_pad();
 
-    *vdpControl = 0x8004;
-    *vdpControl = 0x8144;
-    *vdpControl = 0x8700;
-    *vdpControl = 0x8C81;
-    *vdpControl = 0x8F02;
-    *vdpControlLong = 0xC0000000UL;
-    *vdpData = 0;
+    *vdpControlAsWord = 0x8004;       // No H_INT
+    *vdpControlAsWord = 0x8144;       // Dispplay enable, mode 5, No V_INT
+    *vdpControlAsWord = 0x8700;       // Backdrop color 0
+    *vdpControlAsWord = 0x8C81;       // H40
+    *vdpControlAsWord = 0x8F02;       // Auto-increment 2
+    *vdpControlAsLong = 0xC0000000UL; // Write CRAM 0
+    *vdpData = 0x0000;                // Black
 
-    while (*comm0 != 0x4D5F4F4BUL) {
+    while (commPortAsLong[0] != 0x4D5F4F4BUL) {
+        // Wait for Master started (M_OK)
     }
 
-    *adapterControl |= 0x80;
+    *adapterControlRegister |= 0x8000;
 
-    while (*comm0 == 0x4D5F4F4BUL) {
+    while (commPortAsLong[0] == 0x4D5F4F4BUL) {
     }
 
     genesis_main();
 }
 
 void genesis_main(void) {
-    volatile uint16_t *const comm4 = (volatile uint16_t *)0x00A15128UL;
 
     for (;;) {
-        while ((*vdpControl & 0x0008) != 0) {
+        while ((*vdpControlAsWord & 0x0008) != 0) {
         }
-        while ((*vdpControl & 0x0008) == 0) {
+        while ((*vdpControlAsWord & 0x0008) == 0) {
         }
 
 #ifdef AUTOPAD
-        *comm4 = AUTOPAD;
+        commPortAsWord[4] = AUTOPAD;
 #else
-        *comm4 = read_pad();
+        commPortAsWord[4] = read_pad();
 #endif
     }
 }
