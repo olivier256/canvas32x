@@ -1,8 +1,11 @@
 #include <stdint.h>
 
+#define M_OK 0x4D5F4F4BUL
+
 /*
  * `* * * * * * EMPT FULL   F SOVR C ODD VB HB DMA PAL`
- * VB 1: During V blanking
+ * `VB`
+ * - `1`: During V blanking
  */
 volatile uint16_t *const vdpControlAsWord = (volatile uint16_t *)0x00C00004;
 volatile uint32_t *const vdpControlAsLong = (volatile uint32_t *)0x00C00004;
@@ -10,7 +13,10 @@ volatile uint16_t *const vdpData = (volatile uint16_t *)0x00C00000;
 
 /*
  * `FM - - - - - - -   REN - - - - - RES ADEN`
- * VB 1: During V blanking
+ *
+ * `FM`: VDP Access Authorization
+ *	- `0`: MD (Initial value)
+ *	- `1`: SH2
  */
 volatile uint16_t *const adapterControlRegister = (volatile uint16_t *)0x00A15100;
 
@@ -38,14 +44,14 @@ void start_genesis(void) {
     *vdpControlAsLong = 0xC0000000UL; // Write CRAM 0
     *vdpData = 0x0000;                // Black
 
-    while (commPortAsLong[0] != 0x4D5F4F4BUL) {
-        // Wait for Master ready (M_OK)
+    while (commPortAsLong[0] != M_OK) {
+        // Wait for Master ready
     }
 
-    *adapterControlRegister |= 0x8000;
+    *adapterControlRegister |= 0x8000; // Give VDP access to SH2
 
-    while (commPortAsLong[0] == 0x4D5F4F4BUL) {
-        // Wait for Master started (!M_OK)
+    while (commPortAsLong[0] == M_OK) {
+        // Wait for Master started
     }
 
     genesis_main();
