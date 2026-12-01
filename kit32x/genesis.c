@@ -1,11 +1,16 @@
 #include <stdint.h>
 
+/*
+ * `* * * * * * EMPT FULL   F SOVR C ODD VB HB DMA PAL`
+ * VB 1: During V blanking
+ */
 volatile uint16_t *const vdpControlAsWord = (volatile uint16_t *)0x00C00004;
 volatile uint32_t *const vdpControlAsLong = (volatile uint32_t *)0x00C00004;
 volatile uint16_t *const vdpData = (volatile uint16_t *)0x00C00000;
 
 /*
  * `FM - - - - - - -   REN - - - - - RES ADEN`
+ * VB 1: During V blanking
  */
 volatile uint16_t *const adapterControlRegister = (volatile uint16_t *)0x00A15100;
 
@@ -34,12 +39,13 @@ void start_genesis(void) {
     *vdpData = 0x0000;                // Black
 
     while (commPortAsLong[0] != 0x4D5F4F4BUL) {
-        // Wait for Master started (M_OK)
+        // Wait for Master ready (M_OK)
     }
 
     *adapterControlRegister |= 0x8000;
 
     while (commPortAsLong[0] == 0x4D5F4F4BUL) {
+        // Wait for Master started (!M_OK)
     }
 
     genesis_main();
@@ -49,8 +55,10 @@ void genesis_main(void) {
 
     for (;;) {
         while ((*vdpControlAsWord & 0x0008) != 0) {
+            // Wait for Display
         }
         while ((*vdpControlAsWord & 0x0008) == 0) {
+            // Wait for VBlank
         }
 
 #ifdef AUTOPAD
