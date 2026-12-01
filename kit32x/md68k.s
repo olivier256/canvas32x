@@ -31,6 +31,7 @@
         .equ    Z80_BUSREQ, 0xA11100
         .equ    VDP_DATA,   0xC00000
         .equ    VDP_CTRL,   0xC00004
+		.equ	MARS,		0x4D415253
 
         .text
         .org    0
@@ -71,7 +72,7 @@
         .endr
 
 boot:
-        cmp.l   #0x4D415253, 0xA130EC   | 'MARS' : 32X présente ?
+        cmp.l   #MARS, 0xA130EC   | 'MARS' : 32X présente ?
         bne.w   no_32x
         bra.w   icd
 
@@ -109,8 +110,11 @@ exception_rte:
 | ---- Démarrage -----------------------------------------------------------
 
 init_32x:
-        move.w  #0x2700, %sr            | aucune interruption
-        bsr.w   start_genesis          | initialisation C et boucle principale
+        move.w  #0x2700, %sr           | Disable interrupts
+        bsr.w   start_genesis          | Bootstrap C
+
+
+| ---- Fonctions ASM appelées depuis C ----------------------------------------
 
 | Manette 1 : TH (PD6) en sortie, les autres lignes en entrée
 .globl  init_pad
@@ -120,6 +124,7 @@ init_pad:
         move.b  #0x40, DATA1            | TH haut au repos
         move.w  #0, Z80_BUSREQ
         rts
+
 
 | Lit la manette 1 (3 boutons)
 | Sortie : d0.w = SACBRLDU, 1 = appuyé (HW_PAD_* de hw32x.h)
