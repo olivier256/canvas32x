@@ -1,3 +1,5 @@
+static void main_loop(void);
+
 void start_genesis(void)
 {
     volatile unsigned short *const z80Busreq =
@@ -36,5 +38,32 @@ void start_genesis(void)
     *adapterControl |= 0x80;
 
     while (*comm0 == 0x4D5F4F4BUL) {
+    }
+
+    main_loop();
+}
+
+static void main_loop(void)
+{
+    volatile unsigned char *const vdpStatus =
+        (volatile unsigned char *)0x00C00005UL;
+    volatile unsigned short *const comm4 =
+        (volatile unsigned short *)0x00A15128UL;
+
+#ifndef AUTOPAD
+    extern unsigned short read_pad(void);
+#endif
+
+    for (;;) {
+        while ((*vdpStatus & 0x08) != 0) {
+        }
+        while ((*vdpStatus & 0x08) == 0) {
+        }
+
+#ifdef AUTOPAD
+        *comm4 = AUTOPAD;
+#else
+        *comm4 = read_pad();
+#endif
     }
 }

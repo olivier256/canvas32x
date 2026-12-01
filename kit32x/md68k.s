@@ -110,33 +110,11 @@ exception_rte:
 
 init_32x:
         move.w  #0x2700, %sr            | aucune interruption
-        bsr.w   start_genesis          | initialisation C, retour à la boucle
-
-| ---- Boucle : une lecture de manette par image ----------------------------
-
-main_loop:
-        | Attendre le début du VBlank du VDP Mega Drive (bit 3 du statut)
-| $C00004 * * * * * * EMPT FULL     F SOVR C ODD VB HB DMA PAL
-| VB 
-|       1: During V blanking
-|       0:
-.waitForDisplay:
-1:      btst    #3, VDP_CTRL+1
-        bne.s   .waitForDisplay          | encore dans le VBlank précédent
-.waitForVBlank:
-1:      btst    #3, VDP_CTRL+1
-        beq.s   .waitForVBlank           | affichage en cours
-
-        .ifdef  AUTOPAD
-        move.w  #AUTOPAD, %d0           | test : manette simulée (make AUTOPAD=)
-        .else
-        bsr.s   read_pad
-        .endif
-        move.w  %d0, (0xA15128)       | COMM4
-        bra.s   main_loop
+        bsr.w   start_genesis          | initialisation C et boucle principale
 
 | Lit la manette 1 (3 boutons)
 | Sortie : d0.w = SACBRLDU, 1 = appuyé (HW_PAD_* de hw32x.h)
+.globl  read_pad
 read_pad:
         lea     DATA1, %a0
         move.w  #0x100, Z80_BUSREQ
