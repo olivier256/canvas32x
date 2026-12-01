@@ -190,7 +190,7 @@ void master_main(void) {
         draw(&localScene, 0);
 
         while (commPortAsWord[2] != frame) {
-            ;
+            // Wait for Slave to have drawn its part of the `frame`
         }
 
         /*
@@ -199,9 +199,8 @@ void master_main(void) {
          * lieu dans le même : on attend donc la fin du VBlank, on demande
          * l'échange (fait au VBlank suivant), puis on attend qu'il soit fait.
          */
-        // waitForDisplay
         while (*frameBufferControlRegister & 0x8000) {
-            ;
+            // Wait For Display
         }
 
         swapFrameBuffer();
@@ -213,7 +212,7 @@ void slave_main(void) {
 
     for (;;) {
         uint16_t currentFrame;
-        do {
+        do { // Wait for the Master to have given the next `frame`
             currentFrame = commPortAsWord[1];
         } while (currentFrame == previousFrame);
 
@@ -224,6 +223,7 @@ void slave_main(void) {
         draw(&scene, 1);
 
         barrier();
+
         commPortAsWord[2] = currentFrame;
         previousFrame = currentFrame;
     }
