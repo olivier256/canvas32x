@@ -21,7 +21,8 @@
    Le 68000 écrit ensuite la manette dans COMM4 à chaque image.
 
    Aucune interruption n'est utilisée : SR.I = 15 (tout masqué).
-   Le C fournit start_master()/start_slave(), puis master_main()/slave_main().
+   Le canvas fournit start_master()/start_slave() et orchestre les hooks
+   de l'application.
    ========================================================================= */
 
 #define CONCAT2(a, b) a##b

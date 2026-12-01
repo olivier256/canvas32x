@@ -43,11 +43,12 @@ construction sont consignées dans [DEVELOPMENT.md](./DEVELOPMENT.md).
 
 ```
 Makefile           make → <nom du dossier>.32x
-src/               le jeu, en C pour les SH2 (+ .S optionnels, compilés
-                   automatiquement s'il y en a)
-  main.c           start_master()/start_slave() et les boucles de jeu
-  plane.c/.h       une ligne de plan de tiles 16x16, défilement quelconque
-  sprite.c/.h      sprites, index 0 transparent (zone overwrite)
+src/               canvas SH2 et exemple de jeu, en C (+ .S optionnels)
+  canvas.c/.h      initialisation vidéo, synchronisation Master/Slave,
+                   et hooks pour l'application
+  example_game.c/.h exemple du vaisseau; Scene, contrôles et rendu
+  plane.c/.h       moteur d'exemple : ligne de plan de tiles 16x16
+  sprite.c/.h      moteur d'exemple : sprites, index 0 transparent
 assets/            images BMP 8 bits + assets.txt, convertis par make
 kit32x/            identique d'un projet à l'autre
   sh2_start.S      démarrage des SH2 (vecteurs, initialisation CPU, BSS)
@@ -71,10 +72,11 @@ make                                 # → monjeu.32x (le nom vient du dossier)
 ```
 
 `icd_mars.bin` est copié avec le reste (il n'est pas versionné, mais il
-est dans le dossier). Ensuite, remplacer `src/` et `assets/` par le jeu :
-il faut `start_master()`, `start_slave()`, `master_main()` et
-`slave_main()`, qui ne reviennent jamais, ainsi que `assets/assets.txt`.
-`kit32x/` et le `Makefile` restent tels quels.
+est dans le dossier). Pour remplacer l'exemple, conserver `canvas.c/.h`,
+remplacer `example_game.c/.h` et adapter `assets/`. L'application fournit
+les hooks `canvas_app_init()`, `canvas_app_update()` et `canvas_app_draw()`
+déclarés dans `canvas.h`. `plane.c/.h` et `sprite.c/.h` sont des moteurs
+d'exemple optionnels. `kit32x/` et le `Makefile` restent tels quels.
 
 ## C et assembleur SH2
 
@@ -108,9 +110,9 @@ les SH2.
 
 - **Démarrage** : l'initialisation 32X copie l'image SH2 (ROM 10000h) en
   SDRAM (0600 0000h). `_start` initialise chaque CPU ; le Master efface
-  la BSS avant d'appeler `start_master()`. Celui-ci synchronise les CPU
-  et appelle `master_main()` ; `start_slave()` attend la libération par le
-  Master avant d'appeler `slave_main()`. Pas d'interruptions.
+  la BSS avant d'appeler `start_master()`. Le canvas synchronise les deux
+  SH2, appelle les hooks de l'application et échange les frame buffers.
+  Pas d'interruptions.
 - **COMM** : COMM0 sert à la synchronisation initiale, COMM1 et COMM2 à
   l'échange du numéro d'image entre les SH2, et COMM4 transporte la manette
   (octet SACBRLDU, 1 = appuyé, `HW_PAD_*`), écrite par le 68000 à chaque
