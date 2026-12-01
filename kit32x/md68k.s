@@ -112,6 +112,15 @@ init_32x:
         move.w  #0x2700, %sr            | aucune interruption
         bsr.w   start_genesis          | initialisation C et boucle principale
 
+| Manette 1 : TH (PD6) en sortie, les autres lignes en entrée
+.globl  init_pad
+init_pad:
+        move.w  #0x100, Z80_BUSREQ
+        move.b  #0x40, CTRL1
+        move.b  #0x40, DATA1            | TH haut au repos
+        move.w  #0, Z80_BUSREQ
+        rts
+
 | Lit la manette 1 (3 boutons)
 | Sortie : d0.w = SACBRLDU, 1 = appuyé (HW_PAD_* de hw32x.h)
 .globl  read_pad

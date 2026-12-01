@@ -1,13 +1,8 @@
 static void main_loop(void);
+extern void init_pad(void);
 
 void start_genesis(void)
 {
-    volatile unsigned short *const z80Busreq =
-        (volatile unsigned short *)0x00A11100UL;
-    volatile unsigned char *const controllerControl =
-        (volatile unsigned char *)0x00A10009UL;
-    volatile unsigned char *const controllerData =
-        (volatile unsigned char *)0x00A10003UL;
     volatile unsigned short *const vdpControl =
         (volatile unsigned short *)0x00C00004UL;
     volatile unsigned long *const vdpControlLong =
@@ -19,10 +14,7 @@ void start_genesis(void)
     volatile unsigned char *const adapterControl =
         (volatile unsigned char *)0x00A15100UL;
 
-    *z80Busreq = 0x0100;
-    *controllerControl = 0x40;
-    *controllerData = 0x40;
-    *z80Busreq = 0;
+    init_pad();
 
     *vdpControl = 0x8004;
     *vdpControl = 0x8144;
