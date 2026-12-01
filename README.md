@@ -1,11 +1,14 @@
-# canvas32x : modèle de projet Sega 32X
+# canvas32x : socle de développement Sega 32X
 
-Le point de départ de tout nouveau projet 32X : le kit (`kit32x/`), un
-Makefile, et une mini-démo en C pour les deux SH2 (un plan de tiles qui
-défile, un vaisseau, la manette), à remplacer par le jeu.
+Ce dépôt réunit le kit de démarrage (`kit32x/`), le canvas SH2 et un jeu
+d'exemple. Le canvas fournit le cycle vidéo et la coordination des deux
+SH2; il ne choisit pas le moteur de rendu. L'exemple du vaisseau montre
+comment brancher une application sur ce socle.
 
 Ce dépôt ne se modifie pas pour un jeu : on le copie (voir « Nouveau
 projet »). Une amélioration du kit faite dans un projet est reportée ici.
+
+Commandes de l'exemple :
 
 | Commande       | Effet                              |
 |----------------|------------------------------------|
@@ -39,15 +42,60 @@ défaut ; sinon ceux du `PATH`). Le Makefile marche avec le `make` de macOS (3.8
 Les versions des outils et les difficultés rencontrées lors de leur
 construction sont consignées dans [DEVELOPMENT.md](./DEVELOPMENT.md).
 
+## Le canvas SH2
+
+Le canvas initialise l'affichage 32X en mode Packed Pixel, synchronise le
+Master et le Slave, puis orchestre le dessin et l'échange des frame buffers.
+Son modèle de rendu est le SLI par lignes alternées : le Master dessine les
+lignes paires, le Slave les lignes impaires. Après que les deux ont terminé,
+le canvas demande l'échange au VBlank.
+
+L'application fournit les trois hooks déclarés dans
+[`src/canvas.h`](./src/canvas.h) :
+
+- `canvas_app_init()` est appelé une fois par le Master, avant de libérer le
+  Slave. L'application peut initialiser son état et sa palette.
+- `canvas_app_update(pad)` est appelé une fois par image sur le Master. `pad`
+  contient l'état de la manette lu par le 68000.
+- `canvas_app_draw(firstLine, lineStep)` est appelé sur les deux SH2. Le
+  Master reçoit `(0, 2)`, le Slave `(1, 2)` : le rendu ne doit écrire que les
+  lignes qui lui sont attribuées.
+
+Après `canvas_app_update()`, le canvas publie le numéro d'image sur COMM1 et
+synchronise la fin du dessin sur les deux SH2 avant l'échange. L'application
+reste responsable de son état partagé entre SH2, avec `CACHE_THROUGH()` et
+les barrières mémoire.
+
+Ce socle cible le mode d'affichage actuel : 320 pixels de large en Packed
+Pixel, un pas de frame buffer de 512 octets et 224 lignes (240 en PAL lorsque
+le mode 240 lignes est actif). Un moteur de tiles, un moteur 3D ou un autre
+rendu peut remplacer l'exemple s'il respecte ce cycle et répartit son travail
+par lignes. Un moteur qui requiert un autre mode vidéo, une autre organisation
+du frame buffer ou des passes de rendu différentes nécessitera une évolution
+du canvas; ce n'est pas une abstraction universelle de tous les modes 32X.
+
+## Jeu d'exemple
+
+[`src/example_game.c`](./src/example_game.c) et
+[`src/example_game.h`](./src/example_game.h) contiennent la logique du
+vaisseau et sa structure `Scene`, séparées du canvas. La croix directionnelle
+déplace le vaisseau; C accélère son déplacement, A arrête le défilement du
+fond et B l'inverse.
+
+L'exemple compose un plan de tiles qui boucle et un sprite. `plane.c/.h`
+dessine les lignes du plan avec défilement; `sprite.c/.h` dessine le vaisseau
+dans la zone overwrite, où l'index de couleur 0 est transparent. Ces modules
+sont des outils de rendu de l'exemple, pas des exigences du canvas. Les images
+sont décrites dans `assets/assets.txt` et converties à la compilation.
+
 ## Organisation
 
 ```
 Makefile           make → <nom du dossier>.32x
-src/               canvas SH2 et exemple de jeu, en C (+ .S optionnels)
-  canvas.c/.h      initialisation vidéo, synchronisation Master/Slave,
-                   et hooks pour l'application
-  example_game.c/.h exemple du vaisseau; Scene, contrôles et rendu
-  plane.c/.h       moteur d'exemple : ligne de plan de tiles 16x16
+src/               canvas SH2, application d'exemple et moteurs de rendu
+  canvas.c/.h      initialisation vidéo, synchronisation et hooks applicatifs
+  example_game.c/.h logique et rendu du vaisseau; structure Scene
+  plane.c/.h       moteur d'exemple : lignes de plan de tiles 16x16
   sprite.c/.h      moteur d'exemple : sprites, index 0 transparent
 assets/            images BMP 8 bits + assets.txt, convertis par make
 kit32x/            identique d'un projet à l'autre
@@ -73,10 +121,10 @@ make                                 # → monjeu.32x (le nom vient du dossier)
 
 `icd_mars.bin` est copié avec le reste (il n'est pas versionné, mais il
 est dans le dossier). Pour remplacer l'exemple, conserver `canvas.c/.h`,
-remplacer `example_game.c/.h` et adapter `assets/`. L'application fournit
-les hooks `canvas_app_init()`, `canvas_app_update()` et `canvas_app_draw()`
-déclarés dans `canvas.h`. `plane.c/.h` et `sprite.c/.h` sont des moteurs
-d'exemple optionnels. `kit32x/` et le `Makefile` restent tels quels.
+remplacer `example_game.c/.h` par une application qui fournit les trois
+hooks de `canvas.h`, puis adapter `assets/`. Retirer aussi `plane.c/.h` ou
+`sprite.c/.h` s'ils ne sont pas utilisés. `kit32x/` et le `Makefile` restent
+tels quels.
 
 ## C et assembleur SH2
 
@@ -111,8 +159,9 @@ les SH2.
 - **Démarrage** : l'initialisation 32X copie l'image SH2 (ROM 10000h) en
   SDRAM (0600 0000h). `_start` initialise chaque CPU ; le Master efface
   la BSS avant d'appeler `start_master()`. Le canvas synchronise les deux
-  SH2, appelle les hooks de l'application et échange les frame buffers.
-  Pas d'interruptions.
+  SH2, appelle les hooks de l'application et échange les frame buffers au
+  VBlank. Le rendu est partagé entre les deux processeurs par lignes
+  alternées. Pas d'interruptions.
 - **COMM** : COMM0 sert à la synchronisation initiale, COMM1 et COMM2 à
   l'échange du numéro d'image entre les SH2, et COMM4 transporte la manette
   (octet SACBRLDU, 1 = appuyé, `HW_PAD_*`), écrite par le 68000 à chaque
