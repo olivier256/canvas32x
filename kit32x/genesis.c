@@ -1,18 +1,17 @@
-static void main_loop(void);
-extern void init_pad(void);
+#include <stdint.h>
 
-void start_genesis(void)
-{
-    volatile unsigned short *const vdpControl =
-        (volatile unsigned short *)0x00C00004UL;
-    volatile unsigned long *const vdpControlLong =
-        (volatile unsigned long *)0x00C00004UL;
-    volatile unsigned short *const vdpData =
-        (volatile unsigned short *)0x00C00000UL;
-    volatile unsigned long *const comm0 =
-        (volatile unsigned long *)0x00A15120UL;
-    volatile unsigned char *const adapterControl =
-        (volatile unsigned char *)0x00A15100UL;
+volatile uint16_t *const vdpControl = (volatile uint16_t *)0x00C00004UL;
+volatile uint32_t *const vdpControlLong = (volatile uint32_t *)0x00C00004UL;
+volatile uint16_t *const vdpData = (volatile uint16_t *)0x00C00000UL;
+volatile uint32_t *const comm0 = (volatile uint32_t *)0x00A15120UL;
+volatile uint8_t *const adapterControl = (volatile uint8_t *)0x00A15100UL;
+
+extern void init_pad(void);
+extern uint16_t read_pad(void);
+
+void genesis_main(void);
+
+void start_genesis(void) {
 
     init_pad();
 
@@ -32,24 +31,16 @@ void start_genesis(void)
     while (*comm0 == 0x4D5F4F4BUL) {
     }
 
-    main_loop();
+    genesis_main();
 }
 
-static void main_loop(void)
-{
-    volatile unsigned char *const vdpStatus =
-        (volatile unsigned char *)0x00C00005UL;
-    volatile unsigned short *const comm4 =
-        (volatile unsigned short *)0x00A15128UL;
-
-#ifndef AUTOPAD
-    extern unsigned short read_pad(void);
-#endif
+void genesis_main(void) {
+    volatile uint16_t *const comm4 = (volatile uint16_t *)0x00A15128UL;
 
     for (;;) {
-        while ((*vdpStatus & 0x08) != 0) {
+        while ((*vdpControl & 0x0008) != 0) {
         }
-        while ((*vdpStatus & 0x08) == 0) {
+        while ((*vdpControl & 0x0008) == 0) {
         }
 
 #ifdef AUTOPAD
